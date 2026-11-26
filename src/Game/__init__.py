@@ -2,4 +2,5 @@
 
 from .model import Game, GameStatus
 
+
 __all__ = ["Game", "GameStatus"]

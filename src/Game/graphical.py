@@ -63,33 +63,89 @@ class LadyBugWindow:
         self.held_command = "x"
         self.pending_command: str | None = None
         self._animating = False
+        self._resize_pending = False
+        self._last_canvas_size = (0, 0)
+        self.display_scale = 1.0
 
         self.board_x = 16
         self.board_y = 48
         self.play_x = self.board_x + self.TILE
         self.play_y = self.board_y + self.TILE
-        canvas_width = (game.width + 2) * self.TILE + 36
-        canvas_height = (game.height + 2) * self.TILE + 120
+
+        # Dimensions logiques du jeu, indépendantes de la taille de la fenêtre.
+        self.base_width = (game.width + 2) * self.TILE + 36
+        self.base_height = (game.height + 2) * self.TILE + 120
+
         self.root.title("LADY BUG")
         self.root.configure(bg=self.COLORS["background"])
-        self.root.geometry(f"{canvas_width}x{canvas_height}")
-        self.root.resizable(False, False)
+        self.root.geometry("1920x1080")
+        self.root.minsize(640, 360)
+        self.root.resizable(True, True)
+
         self.root.bind("<KeyPress>", self._on_key)
         self.root.bind("<KeyRelease>", self._on_key_release)
         self.root.bind("<FocusOut>", self._on_focus_out)
         self.root.protocol("WM_DELETE_WINDOW", self._quit)
+
         self.canvas = tk.Canvas(
             self.root,
-            width=canvas_width,
-            height=canvas_height,
             bg=self.COLORS["background"],
             highlightthickness=0,
         )
-        self.canvas.pack()
-        self._render()
+        self.canvas.pack(fill="both", expand=True)
+        self.canvas.bind("<Configure>", self._on_canvas_resize)
+        self.root.after_idle(self._render_scaled)
         self.root.after(100, self.root.focus_force)
         self.root.after(self.TICK_MS, self._tick)
 
+    def _on_canvas_resize(self, event: tk.Event) -> None:
+        size = (event.width, event.height)
+
+        if event.width <= 1 or event.height <= 1:
+            return
+
+        if size == self._last_canvas_size:
+            return
+
+        self._last_canvas_size = size
+
+        # Ne pas redessiner pendant une animation : cela interromprait
+        # le déplacement des sprites.
+        if self._animating:
+            self._resize_pending = True
+            return
+
+        self._render_scaled(event.width, event.height)
+
+    def _render_scaled(self, width: int | None = None, height: int | None = None) -> None:
+        if width is None:
+            width = self.canvas.winfo_width()
+        if height is None:
+            height = self.canvas.winfo_height()
+
+        if width <= 1 or height <= 1:
+            return
+
+        # Échelle uniforme : le jeu conserve ses proportions.
+        self.display_scale = min(
+            width / self.base_width,
+            height / self.base_height,
+        )
+
+        # Centrage : les espaces restants restent noirs.
+        offset_x = (width - self.base_width * self.display_scale) / 2
+        offset_y = (height - self.base_height * self.display_scale) / 2
+
+        self._render()
+        self.canvas.scale(
+            "all",
+            0,
+            0,
+            self.display_scale,
+            self.display_scale,
+        )
+        self.canvas.move("all", offset_x, offset_y)
+    
     def _render(self) -> None:
         self.canvas.delete("all")
         self._draw_hud()
@@ -101,7 +157,7 @@ class LadyBugWindow:
 
     def _draw_hud(self) -> None:
         font = ("DejaVu Sans Mono", 15, "bold")
-        canvas_width = int(self.canvas.cget("width"))
+        canvas_width = self.base_width
         extra_x = int(canvas_width * 0.39)
         multiplier_start = canvas_width - 205
         self.canvas.create_text(20, 7, text="SPECIAL", fill=self.COLORS["white"], anchor="nw", font=font)
@@ -376,7 +432,7 @@ class LadyBugWindow:
         self.game.step(command)
 
         new_positions = [self.game.player, *self.game.insects]
-        self._render()
+        self._render_scaled()
 
         if self.game.status is GameStatus.PLAYING:
             self._animate_sprites(old_positions, new_positions)
@@ -398,15 +454,23 @@ class LadyBugWindow:
 
             # _render() a dessiné les sprites sur leurs nouvelles cases.
             # On les replace au départ pour lancer l'animation.
-            self.canvas.move(tag, old_x - new_x, old_y - new_y)
+            self.canvas.move(
+                tag,
+                (old_x - new_x) * self.display_scale,
+                (old_y - new_y) * self.display_scale,
+            )
 
             movements.append((
-                tag,
-                (new_x - old_x) / self.ANIMATION_FRAMES,
-                (new_y - old_y) / self.ANIMATION_FRAMES,
-            ))
+                            tag,
+                            (new_x - old_x) * self.display_scale / self.ANIMATION_FRAMES,
+                            (new_y - old_y) * self.display_scale / self.ANIMATION_FRAMES,
+                        ))
 
         if not movements:
+            if self._resize_pending:
+                self._resize_pending = False
+                self._render_scaled()
+
             self._schedule_next_tick()
             return
 
@@ -424,6 +488,11 @@ class LadyBugWindow:
                 self.root.after(self.ANIMATION_FRAME_MS, animate_frame)
             else:
                 self._animating = False
+
+                if self._resize_pending:
+                    self._resize_pending = False
+                    self._render_scaled()
+
                 self._schedule_next_tick()
 
         animate_frame()
