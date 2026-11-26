@@ -5,7 +5,10 @@ from __future__ import annotations
 from collections import deque
 from dataclasses import dataclass
 from enum import Enum
+import queue
 import random
+from tracemalloc import start
+from tracemalloc import start
 from typing import Iterable
 
 
@@ -291,10 +294,7 @@ class Game:
             self._move_pursuer()
             if self._has_collision():
                 self._lose_life()
-            else:
-                self._move_roamer()
-                if self._has_collision():
-                    self._lose_life()
+
 
         if self.status is GameStatus.PLAYING and self.flowers_left == 0:
             self.score += 100
@@ -383,33 +383,61 @@ class Game:
             and self._turnstile_blocking_edge(position, (row + dr, col + dc)) is None
         ]
 
-    def _shortest_step(self, start: Position, goal: Position) -> Position | None:
+    # Trouve le chemin le plus court entre deux positions, en limitant la distance à n.
+    def _shortest_step(
+        self,
+        start: Position,
+        goal: Position,
+        n: int = 3,
+    ) -> Position | None:
         queue: deque[Position] = deque([start])
         previous: dict[Position, Position | None] = {start: None}
+        distance: dict[Position, int] = {start: 0}
+
         while queue:
             current = queue.popleft()
+
             if current == goal:
                 break
+
+            if distance[current] >= n:
+                continue
+
+            # IMPORTANT : cette boucle doit être dans le while
             for neighbor in self._walkable_neighbors(current):
                 if neighbor not in previous:
                     previous[neighbor] = current
+                    distance[neighbor] = distance[current] + 1
                     queue.append(neighbor)
+
         if goal not in previous:
             return None
-        cursor = goal
-        while previous[cursor] is not None and previous[cursor] != start:
-            cursor = previous[cursor]  # type: ignore[assignment]
-        return cursor if cursor != start else None
 
+        # Remonte le chemin jusqu'à trouver la première case après start
+        cursor = goal
+        while previous[cursor] != start:
+            parent = previous[cursor]
+            if parent is None:
+                return None
+            cursor = parent
+
+        return cursor
+    #c'est l'insecte qui poursuit le joueur, si le joueur est trop loin, l'insecte se déplace aléatoirement
     def _move_pursuer(self) -> None:
-        next_position = self._shortest_step(self.insects[0], self.player)
+        insect = self.insects[0]
+
+        # Si le joueur est à 3 déplacements ou moins, le poursuivre
+        next_position = self._shortest_step(insect, self.player, n=3)
+
         if next_position is not None:
             self.insects[0] = next_position
+            return
 
-    def _move_roamer(self) -> None:
-        choices = self._walkable_neighbors(self.insects[1])
+        # Sinon, se déplacer aléatoirement d'une case
+        choices = self._walkable_neighbors(insect)
         if choices:
-            self.insects[1] = self.rng.choice(choices)
+            self.insects[0] = self.rng.choice(choices)
+
 
     def _has_collision(self) -> bool:
         return self.player in self.insects
