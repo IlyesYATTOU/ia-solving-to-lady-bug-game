@@ -10,7 +10,10 @@ from .model import Game, GameStatus, Turnstile
 
 class LadyBugWindow:
     TILE = 45
-    TICK_MS = 220
+    TICK_MS = 160
+    ANIMATION_FRAMES = 5
+    ANIMATION_FRAME_MS = 16
+
     COLORS = {
         "background": "#03040a",
         "wall": "#ed68dd",
@@ -59,6 +62,8 @@ class LadyBugWindow:
         self.game = game
         self.held_command = "x"
         self.pending_command: str | None = None
+        self._animating = False
+
         self.board_x = 16
         self.board_y = 48
         self.play_x = self.board_x + self.TILE
@@ -166,16 +171,24 @@ class LadyBugWindow:
                 if cell.flower:
                     self._draw_flower(center_x, center_y)
                 if cell.bonus is not None:
-                    self._draw_bonus(cell.bonus.kind, cell.bonus.letter, center_x, center_y, phase_colors[self.game.circle_color])
+                    self._draw_bonus(
+                        cell.bonus.kind, cell.bonus.letter, center_x, center_y,
+                        phase_colors[self.game.circle_color],
+                    )
 
         for edge in self.game.wall_edges:
             self._draw_edge(edge, self.COLORS["wall"], 7, "pink-wall")
         for turnstile in self.game.turnstiles:
             self._draw_turnstile(turnstile)
-        for row, col in [self.game.player, *self.game.insects]:
-            center_x, center_y = self._node_center((row, col))
-            sprite = self.PLAYER_SPRITE if (row, col) == self.game.player else self.INSECT_SPRITE
-            self._draw_sprite(center_x, center_y, sprite)
+
+        player_x, player_y = self._node_center(self.game.player)
+        self._draw_sprite(player_x, player_y, self.PLAYER_SPRITE, tag="player")
+
+        for index, insect in enumerate(self.game.insects):
+            insect_x, insect_y = self._node_center(insect)
+            self._draw_sprite(
+                insect_x, insect_y, self.INSECT_SPRITE, tag=f"insect-{index}"
+            )
 
     def _node_center(self, position: tuple[int, int]) -> tuple[int, int]:
         row, col = position
@@ -252,8 +265,16 @@ class LadyBugWindow:
             font=("DejaVu Sans Mono", 10, "bold"),
         )
 
-    def _draw_sprite(self, center_x: int, center_y: int, rows: Sequence[str]) -> None:
-        self._draw_pixel_pattern(center_x, center_y, rows, self.PIXEL_COLORS, 4)
+    def _draw_sprite(
+        self,
+        center_x: int,
+        center_y: int,
+        rows: Sequence[str],
+        tag: str | None = None,
+    ) -> None:
+        self._draw_pixel_pattern(
+            center_x, center_y, rows, self.PIXEL_COLORS, 4, tag=tag
+        )
 
     def _draw_pixel_pattern(
         self,
@@ -262,6 +283,7 @@ class LadyBugWindow:
         rows: Sequence[str],
         palette: dict[str, str],
         pixel_size: int,
+        tag: str | None = None,
     ) -> None:
         width = max(len(row) for row in rows)
         left = center_x - width * pixel_size // 2
@@ -275,7 +297,7 @@ class LadyBugWindow:
                 y0 = top + row_index * pixel_size
                 self.canvas.create_rectangle(
                     x0, y0, x0 + pixel_size, y0 + pixel_size,
-                    fill=color, outline="",
+                    fill=color, outline="", tags=(tag,) if tag else (),
                 )
 
     def _draw_footer(self) -> None:
@@ -346,10 +368,67 @@ class LadyBugWindow:
     def _tick(self) -> None:
         if self.game.status is not GameStatus.PLAYING:
             return
+
+        old_positions = [self.game.player, *self.game.insects]
+
         command = self.pending_command or self.held_command
         self.pending_command = None
         self.game.step(command)
+
+        new_positions = [self.game.player, *self.game.insects]
         self._render()
+
+        if self.game.status is GameStatus.PLAYING:
+            self._animate_sprites(old_positions, new_positions)
+
+    def _animate_sprites(
+        self,
+        old_positions: list[tuple[int, int]],
+        new_positions: list[tuple[int, int]],
+    ) -> None:
+        movements = []
+
+        for index, (old, new) in enumerate(zip(old_positions, new_positions)):
+            if old == new:
+                continue
+
+            tag = "player" if index == 0 else f"insect-{index - 1}"
+            old_x, old_y = self._node_center(old)
+            new_x, new_y = self._node_center(new)
+
+            # _render() a dessiné les sprites sur leurs nouvelles cases.
+            # On les replace au départ pour lancer l'animation.
+            self.canvas.move(tag, old_x - new_x, old_y - new_y)
+
+            movements.append((
+                tag,
+                (new_x - old_x) / self.ANIMATION_FRAMES,
+                (new_y - old_y) / self.ANIMATION_FRAMES,
+            ))
+
+        if not movements:
+            self._schedule_next_tick()
+            return
+
+        self._animating = True
+        frame = 0
+
+        def animate_frame() -> None:
+            nonlocal frame
+            frame += 1
+
+            for tag, dx, dy in movements:
+                self.canvas.move(tag, dx, dy)
+
+            if frame < self.ANIMATION_FRAMES:
+                self.root.after(self.ANIMATION_FRAME_MS, animate_frame)
+            else:
+                self._animating = False
+                self._schedule_next_tick()
+
+        animate_frame()
+
+    def _schedule_next_tick(self) -> None:
         if self.game.status is GameStatus.PLAYING:
             self.root.after(self.TICK_MS, self._tick)
 
