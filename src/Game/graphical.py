@@ -1,0 +1,365 @@
+"""Interface graphique Tkinter du jeu Lady Bug."""
+
+from __future__ import annotations
+
+import tkinter as tk
+from collections.abc import Sequence
+
+from .model import Game, GameStatus, Turnstile
+
+
+class LadyBugWindow:
+    TILE = 45
+    TICK_MS = 220
+    COLORS = {
+        "background": "#03040a",
+        "wall": "#ed68dd",
+        "turnstile": "#3af34d",
+        "pivot": "#9b83ff",
+        "flower": "#42f2f4",
+        "white": "#f2f2f2",
+        "muted": "#aaaab5",
+        "red": "#ff363f",
+        "yellow": "#f2ec37",
+        "blue": "#28b9fa",
+    }
+    PLAYER_SPRITE = (
+        "...GGG...",
+        "..GGYGG..",
+        ".GGYRYGG.",
+        "GGRRRRRGG",
+        "GRRBRBRRG",
+        "GRRRBRRRG",
+        ".GRRRRRG.",
+        "..GGRRG..",
+        "...GGG...",
+    )
+    INSECT_SPRITE = (
+        "...PP....",
+        "..PPPP...",
+        ".PPCCPP..",
+        "PPCCCPPP.",
+        "PPCCCPPP.",
+        ".PPPPPP..",
+        "..P..P...",
+        ".P....P..",
+        ".........",
+    )
+    PIXEL_COLORS = {
+        "G": "#34ed4c",
+        "Y": "#f2ed36",
+        "R": "#ff3038",
+        "B": "#11121a",
+        "P": "#bd4cff",
+        "C": "#48efff",
+    }
+
+    def __init__(self, root: tk.Tk, game: Game) -> None:
+        self.root = root
+        self.game = game
+        self.held_command = "x"
+        self.pending_command: str | None = None
+        self.board_x = 16
+        self.board_y = 48
+        self.play_x = self.board_x + self.TILE
+        self.play_y = self.board_y + self.TILE
+        canvas_width = (game.width + 2) * self.TILE + 36
+        canvas_height = (game.height + 2) * self.TILE + 120
+        self.root.title("LADY BUG")
+        self.root.configure(bg=self.COLORS["background"])
+        self.root.geometry(f"{canvas_width}x{canvas_height}")
+        self.root.resizable(False, False)
+        self.root.bind("<KeyPress>", self._on_key)
+        self.root.bind("<KeyRelease>", self._on_key_release)
+        self.root.bind("<FocusOut>", self._on_focus_out)
+        self.root.protocol("WM_DELETE_WINDOW", self._quit)
+        self.canvas = tk.Canvas(
+            self.root,
+            width=canvas_width,
+            height=canvas_height,
+            bg=self.COLORS["background"],
+            highlightthickness=0,
+        )
+        self.canvas.pack()
+        self._render()
+        self.root.after(100, self.root.focus_force)
+        self.root.after(self.TICK_MS, self._tick)
+
+    def _render(self) -> None:
+        self.canvas.delete("all")
+        self._draw_hud()
+        self._draw_border()
+        self._draw_maze()
+        self._draw_footer()
+        if self.game.status is not GameStatus.PLAYING:
+            self._draw_end_message()
+
+    def _draw_hud(self) -> None:
+        font = ("DejaVu Sans Mono", 15, "bold")
+        canvas_width = int(self.canvas.cget("width"))
+        extra_x = int(canvas_width * 0.39)
+        multiplier_start = canvas_width - 205
+        self.canvas.create_text(20, 7, text="SPECIAL", fill=self.COLORS["white"], anchor="nw", font=font)
+        self.canvas.create_text(extra_x, 7, text="EXTRA", fill=self.COLORS["white"], anchor="nw", font=font)
+        self._draw_letter_meter(20, 30, "SPECIAL", self.game.special_letters, self.COLORS["red"])
+        self._draw_letter_meter(extra_x, 30, "EXTRA", self.game.extra_letters, self.COLORS["yellow"])
+
+        x_positions = (multiplier_start, multiplier_start + 65, multiplier_start + 130)
+        for multiplier, x in zip((2, 3, 5), x_positions):
+            active = self.game.multiplier >= multiplier
+            color = self.COLORS["blue"] if active and multiplier == 2 else (
+                self.COLORS["white"] if active else self.COLORS["muted"]
+            )
+            self.canvas.create_text(
+                x, 12, text=f"x{multiplier}", fill=color, anchor="nw", font=font,
+            )
+
+    def _draw_letter_meter(self, x: int, y: int, word: str, collected: set[str], color: str) -> None:
+        for index, letter in enumerate(word):
+            left = x + index * 21
+            fill = color if letter in collected else self.COLORS["white"]
+            self.canvas.create_rectangle(left, y, left + 18, y + 15, fill=fill, outline="")
+
+    def _draw_border(self) -> None:
+        for col in range(self.game.width + 2):
+            self._draw_border_tile(self.board_x + col * self.TILE, self.board_y)
+            self._draw_border_tile(
+                self.board_x + col * self.TILE,
+                self.board_y + (self.game.height + 1) * self.TILE,
+            )
+        for row in range(self.game.height):
+            for col in (0, self.game.width + 1):
+                self._draw_border_tile(
+                    self.board_x + col * self.TILE,
+                    self.play_y + row * self.TILE,
+                )
+        self.canvas.create_rectangle(
+            self.play_x,
+            self.play_y,
+            self.play_x + self.game.width * self.TILE,
+            self.play_y + self.game.height * self.TILE,
+            outline=self.COLORS["wall"],
+            width=5,
+        )
+
+    def _draw_border_tile(self, x: int, y: int) -> None:
+        self.canvas.create_rectangle(
+            x + 1, y + 1, x + self.TILE - 1, y + self.TILE - 1,
+            fill=self.COLORS["white"], outline=self.COLORS["background"], width=2,
+        )
+
+    def _draw_maze(self) -> None:
+        phase_colors = {
+            "red": self.COLORS["red"],
+            "yellow": self.COLORS["yellow"],
+            "blue": self.COLORS["blue"],
+        }
+        for row_index, row in enumerate(self.game.grid):
+            for col_index, cell in enumerate(row):
+                center_x, center_y = self._node_center((row_index, col_index))
+                if cell.wall:
+                    self.canvas.create_rectangle(
+                        center_x - 5, center_y - 5, center_x + 5, center_y + 5,
+                        fill=self.COLORS["wall"], outline="",
+                    )
+                    continue
+                if cell.flower:
+                    self._draw_flower(center_x, center_y)
+                if cell.bonus is not None:
+                    self._draw_bonus(cell.bonus.kind, cell.bonus.letter, center_x, center_y, phase_colors[self.game.circle_color])
+
+        for edge in self.game.wall_edges:
+            self._draw_edge(edge, self.COLORS["wall"], 7, "pink-wall")
+        for turnstile in self.game.turnstiles:
+            self._draw_turnstile(turnstile)
+        for row, col in [self.game.player, *self.game.insects]:
+            center_x, center_y = self._node_center((row, col))
+            sprite = self.PLAYER_SPRITE if (row, col) == self.game.player else self.INSECT_SPRITE
+            self._draw_sprite(center_x, center_y, sprite)
+
+    def _node_center(self, position: tuple[int, int]) -> tuple[int, int]:
+        row, col = position
+        return (
+            self.play_x + col * self.TILE + self.TILE // 2,
+            self.play_y + row * self.TILE + self.TILE // 2,
+        )
+
+    def _draw_edge(self, edge: tuple[tuple[int, int], tuple[int, int]], color: str, thickness: int, tag: str) -> None:
+        first_x, first_y = self._node_center(edge[0])
+        second_x, second_y = self._node_center(edge[1])
+        if first_y == second_y:
+            boundary_x = (first_x + second_x) // 2
+            bounds = (
+                boundary_x - thickness // 2, first_y - self.TILE // 2,
+                boundary_x + thickness // 2, first_y + self.TILE // 2,
+            )
+        else:
+            boundary_y = (first_y + second_y) // 2
+            bounds = (
+                first_x - self.TILE // 2, boundary_y - thickness // 2,
+                first_x + self.TILE // 2, boundary_y + thickness // 2,
+            )
+        self.canvas.create_rectangle(*bounds, fill=color, outline="", tags=(tag,))
+
+    def _draw_turnstile(self, turnstile: Turnstile) -> None:
+        row, col = turnstile.pivot
+        top_left = self._node_center((row, col))
+        top_right = self._node_center((row, col + 1))
+        bottom_left = self._node_center((row + 1, col))
+        center_x = (top_left[0] + top_right[0]) // 2
+        center_y = (top_left[1] + bottom_left[1]) // 2
+        horizontal = turnstile.orientation == "horizontal"
+        if horizontal:
+            bounds = (
+                center_x - self.TILE, center_y - 4,
+                center_x + self.TILE, center_y + 4,
+            )
+        else:
+            bounds = (
+                center_x - 4, center_y - self.TILE,
+                center_x + 4, center_y + self.TILE,
+            )
+        self.canvas.create_rectangle(
+            *bounds, fill=self.COLORS["turnstile"], outline="",
+            tags=("turnstile-arm",),
+        )
+        self.canvas.create_rectangle(
+            center_x - 3, center_y - 3, center_x + 3, center_y + 3,
+            fill=self.COLORS["pivot"], outline="", tags=("turnstile-pivot",),
+        )
+
+    def _draw_flower(self, center_x: int, center_y: int) -> None:
+        color = self.COLORS["flower"]
+        pixels = ((-3, 0), (-1, -2), (1, -2), (3, 0), (-1, 2), (1, 2), (-1, 0), (1, 0))
+        for dx, dy in pixels:
+            self.canvas.create_rectangle(
+                center_x + dx, center_y + dy,
+                center_x + dx + 2, center_y + dy + 2,
+                fill=color, outline="",
+            )
+
+    def _draw_bonus(self, kind: str, letter: str, center_x: int, center_y: int, color: str) -> None:
+        if kind == "heart":
+            heart = (".XX.XX.", "XXXXXXX", "XXXXXXX", ".XXXXX.", "..XXX..", "...X...")
+            self._draw_pixel_pattern(center_x, center_y, heart, {"X": color}, 2)
+            return
+        self.canvas.create_rectangle(
+            center_x - 9, center_y - 9, center_x + 9, center_y + 9,
+            fill=color, outline=self.COLORS["white"], width=1,
+        )
+        self.canvas.create_text(
+            center_x, center_y, text=letter, fill=self.COLORS["background"],
+            font=("DejaVu Sans Mono", 10, "bold"),
+        )
+
+    def _draw_sprite(self, center_x: int, center_y: int, rows: Sequence[str]) -> None:
+        self._draw_pixel_pattern(center_x, center_y, rows, self.PIXEL_COLORS, 4)
+
+    def _draw_pixel_pattern(
+        self,
+        center_x: int,
+        center_y: int,
+        rows: Sequence[str],
+        palette: dict[str, str],
+        pixel_size: int,
+    ) -> None:
+        width = max(len(row) for row in rows)
+        left = center_x - width * pixel_size // 2
+        top = center_y - len(rows) * pixel_size // 2
+        for row_index, row in enumerate(rows):
+            for col_index, pixel in enumerate(row):
+                color = palette.get(pixel)
+                if color is None:
+                    continue
+                x0 = left + col_index * pixel_size
+                y0 = top + row_index * pixel_size
+                self.canvas.create_rectangle(
+                    x0, y0, x0 + pixel_size, y0 + pixel_size,
+                    fill=color, outline="",
+                )
+
+    def _draw_footer(self) -> None:
+        y = self.board_y + (self.game.height + 2) * self.TILE + 12
+        self._draw_sprite(40, y + 14, self.PLAYER_SPRITE)
+        status = (
+            f"VIES {self.game.lives}   TOURS {self.game.turns}/{self.game.max_turns}   "
+            f"FLEURS {self.game.flowers_left}   x{self.game.multiplier}"
+        )
+        self.canvas.create_text(
+            78, y + 3, text=status, fill=self.COLORS["muted"], anchor="nw",
+            font=("DejaVu Sans Mono", 10, "bold"),
+        )
+        self.canvas.create_text(
+            78, y + 23, text="ZQSD / FLECHES   X ATTENDRE   M QUITTER",
+            fill=self.COLORS["muted"], anchor="nw", font=("DejaVu Sans Mono", 8),
+        )
+        self.canvas.create_text(
+            self.board_x + (self.game.width + 2) * self.TILE - 4,
+            y + 20,
+            text=str(self.game.score),
+            fill=self.COLORS["white"],
+            anchor="e",
+            font=("DejaVu Sans Mono", 22, "bold"),
+        )
+
+    def _draw_end_message(self) -> None:
+        center_x = self.play_x + self.game.width * self.TILE // 2
+        center_y = self.play_y + self.game.height * self.TILE // 2
+        color = self.COLORS["yellow"] if self.game.status is GameStatus.WON else self.COLORS["red"]
+        self.canvas.create_rectangle(
+            center_x - 190, center_y - 32, center_x + 190, center_y + 32,
+            fill=self.COLORS["background"], outline=color, width=3,
+        )
+        self.canvas.create_text(
+            center_x, center_y, text=self.game.message, fill=color,
+            font=("DejaVu Sans Mono", 12, "bold"),
+        )
+
+    def _on_key(self, event: tk.Event) -> None:
+        keys = {
+            "Up": "z", "Down": "s", "Left": "q", "Right": "d",
+            "z": "z", "s": "s", "q": "q", "d": "d",
+            "x": "x", "space": "x", "m": "m", "Escape": "m",
+        }
+        command = keys.get(event.keysym)
+        if command is None:
+            return
+        if command == "m":
+            self._quit()
+            return
+        self.pending_command = command
+        self.held_command = command
+
+    def _on_key_release(self, event: tk.Event) -> None:
+        keys = {
+            "Up": "z", "Down": "s", "Left": "q", "Right": "d",
+            "z": "z", "s": "s", "q": "q", "d": "d",
+            "x": "x", "space": "x",
+        }
+        command = keys.get(event.keysym)
+        if command == self.held_command:
+            self.held_command = "x"
+
+    def _on_focus_out(self, _event: tk.Event) -> None:
+        self.held_command = "x"
+
+    def _tick(self) -> None:
+        if self.game.status is not GameStatus.PLAYING:
+            return
+        command = self.pending_command or self.held_command
+        self.pending_command = None
+        self.game.step(command)
+        self._render()
+        if self.game.status is GameStatus.PLAYING:
+            self.root.after(self.TICK_MS, self._tick)
+
+    def _quit(self) -> None:
+        if self.game.status is GameStatus.PLAYING:
+            self.game.step("m")
+        self.root.destroy()
+
+
+def run_graphical(game: Game) -> None:
+    root = tk.Tk()
+    LadyBugWindow(root, game)
+    root.mainloop()
