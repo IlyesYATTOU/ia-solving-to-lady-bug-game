@@ -25,11 +25,11 @@ def quiet(game: Game) -> None:
 
 
 class GameModelTests(unittest.TestCase):
-    def test_default_game_starts_with_expected_limits_and_two_insects(self) -> None:
+    def test_default_game_starts_with_expected_limits_and_one_insect(self) -> None:
         game = Game(seed=4)
         self.assertEqual(game.lives, 3)
         self.assertEqual(game.max_turns, 300)
-        self.assertEqual(len(game.insects), 2)
+        self.assertEqual(len(game.insects), 1)
         self.assertGreater(game.flowers_left, 0)
         self.assertEqual((game.width, game.height), (11, 11))
         self.assertEqual(len(game.turnstiles), 20)
@@ -114,12 +114,13 @@ class GameModelTests(unittest.TestCase):
         quiet(game)
         original_flowers = game.flowers_left
         game.player = game.insects[0]
+        insects_before = list(game.insects)
         game.step("x")
         self.assertEqual(game.lives, 2)
         self.assertEqual(game.score, -50)
         self.assertEqual(game.multiplier, 2)
         self.assertEqual(game.player, game.player_start)
-        self.assertEqual(game.insects, list(game.insect_starts))
+        self.assertEqual(game.insects, insects_before)
         self.assertEqual(game.flowers_left, original_flowers)
 
     def test_third_collision_ends_the_game(self) -> None:
@@ -215,6 +216,37 @@ class GameModelTests(unittest.TestCase):
         game.step("m")
         self.assertEqual(game.status, GameStatus.QUIT)
         self.assertEqual(game.turns, 0)
+
+
+class LevelOneRulesTests(unittest.TestCase):
+    def test_skull_mark_destroys_the_ladybug(self) -> None:
+        game = Game(seed=4)
+        quiet(game)
+        game.player = (4, 1)  # tête de mort sur le niveau 1
+        game.step("x")
+        self.assertEqual(game.lives, 2)
+        self.assertEqual(game.player, game.player_start)
+
+    def test_new_insect_leaves_the_centre_at_regular_intervals(self) -> None:
+        game = Game(seed=4)
+        quiet(game)
+        game.turns = 74
+        game.step("x")
+        self.assertEqual(len(game.insects), 2)
+
+    def test_vegetable_scores_once_per_appearance(self) -> None:
+        game = Game(seed=4)
+        game.turns = 60
+        self.assertTrue(game.vegetable_visible)
+        game._collect(game.vegetable_position)
+        self.assertFalse(game.vegetable_visible)
+        self.assertEqual(game.score, 100)
+
+    def test_border_timer_empties_with_turns(self) -> None:
+        game = Game(seed=4)
+        self.assertEqual(game.time_fraction, 1.0)
+        game.turns = game.max_turns // 2
+        self.assertAlmostEqual(game.time_fraction, 0.5, places=2)
 
 
 if __name__ == "__main__":

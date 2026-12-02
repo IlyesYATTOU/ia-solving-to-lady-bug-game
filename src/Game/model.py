@@ -5,10 +5,9 @@ from __future__ import annotations
 from collections import deque
 from dataclasses import dataclass
 from enum import Enum
+import math
 import queue
 import random
-from tracemalloc import start
-from tracemalloc import start
 from typing import Iterable
 
 
@@ -27,6 +26,15 @@ MAX_TURNS = 300
 STARTING_LIVES = 3
 MAP_ROWS = 11
 MAP_COLUMNS = 11
+# Règles du niveau 1 de l'arcade : nouveaux insectes qui sortent du centre,
+# têtes de mort et légume qui apparaît à intervalles réguliers.
+MAX_INSECTS = 4
+INSECT_RELEASE_INTERVAL = 75  # 4 insectes au total sur les 300 tours
+INSECT_PAUSE_TURNS = 6  # après une mort, les insectes restent immobiles un court instant
+INSECT_MOVE_INTERVAL = 2  # les insectes ne bougent qu'un tour sur deux
+VEGETABLE_TURNS = (60, 130, 200, 250)
+VEGETABLE_VALUES = (100, 300, 1000, 5000)
+VEGETABLE_DURATION = 40
 
 
 class GameStatus(str, Enum):
@@ -49,6 +57,7 @@ class Cell:
     wall: bool = False
     flower: bool = False
     bonus: Bonus | None = None
+    skull: bool = False
 
 
 @dataclass
@@ -84,6 +93,8 @@ DEFAULT_BONUS_POSITIONS = (
     (0, 4), (0, 6), (2, 2), (2, 8), (3, 1), (3, 9),
     (6, 0), (6, 10), (7, 3), (7, 7), (9, 2), (9, 8),
 )
+DEFAULT_SKULL_POSITIONS = ((4, 1), (4, 9))
+DEFAULT_VEGETABLE_POSITION = (7, 5)
 
 DEFAULT_HORIZONTAL_WALLS = (
     "..........",
@@ -218,8 +229,40 @@ class Game:
         self.status = GameStatus.PLAYING
         self.message = "La partie commence."
         self.player = self.player_start
-        self.insects = list(self.insect_starts)
+        # Un seul insecte au départ ; les autres sortent du centre pendant la partie.
+        self.insects = list(self.insect_starts[:1]) if self._uses_default_layout else list(self.insect_starts)
+        self.insect_pause = 0
+        self.vegetable_position: Position | None = None
+        self._vegetable_eaten_index: int | None = None
         self._place_official_bonuses()
+        if self._uses_default_layout:
+            self._place_skulls_and_vegetable()
+
+    def _place_skulls_and_vegetable(self) -> None:
+        for position in DEFAULT_SKULL_POSITIONS:
+            row, col = position
+            self.grid[row][col].flower = False
+            self.grid[row][col].skull = True
+        row, col = DEFAULT_VEGETABLE_POSITION
+        self.grid[row][col].flower = False
+        self.vegetable_position = DEFAULT_VEGETABLE_POSITION
+
+    def vegetable_index(self) -> int | None:
+        """Indice de l'apparition du légume en cours, ou None si aucun n'est visible."""
+        for index, start in enumerate(VEGETABLE_TURNS):
+            if start <= self.turns < start + VEGETABLE_DURATION:
+                return index
+        return None
+
+    @property
+    def vegetable_visible(self) -> bool:
+        index = self.vegetable_index()
+        return index is not None and self._vegetable_eaten_index != index
+
+    @property
+    def time_fraction(self) -> float:
+        """Part du temps restant (1.0 au départ, 0.0 à la fin), affichée par la bordure."""
+        return max(0.0, 1.0 - self.turns / self.max_turns)
 
     def _place_official_bonuses(self) -> None:
         """Ajoute les cercles et lettres sur des cases libres prédéfinies."""
@@ -288,10 +331,14 @@ class Game:
                 self.player = destination
                 self._collect(self.player)
 
-        if self._has_collision():
+        if self.grid[self.player[0]][self.player[1]].skull:
+            self.message = "Tête de mort : la coccinelle est détruite."
+            self._lose_life()
+        elif self._has_collision():
             self._lose_life()
         elif self.status is GameStatus.PLAYING:
-            self._move_pursuer()
+            self._adjust_insects()
+            self._move_pursuers()
             if self._has_collision():
                 self._lose_life()
 
@@ -311,6 +358,12 @@ class Game:
             cell.flower = False
             self.score += 10 * self.multiplier
             self.message = f"Fleur mangée : +{10 * self.multiplier} points."
+        index = self.vegetable_index()
+        if position == self.vegetable_position and index is not None and self._vegetable_eaten_index != index:
+            self._vegetable_eaten_index = index
+            value = VEGETABLE_VALUES[min(index, len(VEGETABLE_VALUES) - 1)]
+            self.score += value
+            self.message = f"Légume mangé : +{value} points."
         bonus = cell.bonus
         if bonus is None:
             return
@@ -423,20 +476,43 @@ class Game:
 
         return cursor
     #c'est l'insecte qui poursuit le joueur, si le joueur est trop loin, l'insecte se déplace aléatoirement
+    def _move_pursuers(self) -> None:
+        if self.insect_pause > 0:
+            self.insect_pause -= 1
+            return
+        if self.turns % INSECT_MOVE_INTERVAL != 0:
+            return
+        # Le premier insecte poursuit la coccinelle ; les autres errent au hasard.
+        for index in range(len(self.insects)):
+            if index == 0:
+                self._move_pursuer()
+            else:
+                choices = self._walkable_neighbors(self.insects[index])
+                if choices:
+                    self.insects[index] = self.rng.choice(choices)
+
     def _move_pursuer(self) -> None:
-        insect = self.insects[0]
+        index = 0
+        insect = self.insects[index]
 
         # Si le joueur est à 3 déplacements ou moins, le poursuivre
         next_position = self._shortest_step(insect, self.player, n=3)
 
         if next_position is not None:
-            self.insects[0] = next_position
+            self.insects[index] = next_position
             return
 
         # Sinon, se déplacer aléatoirement d'une case
         choices = self._walkable_neighbors(insect)
         if choices:
-            self.insects[0] = self.rng.choice(choices)
+            self.insects[index] = self.rng.choice(choices)
+
+    def _adjust_insects(self) -> None:
+        """Un insecte de plus sort du centre à intervalles réguliers, jusqu'au maximum."""
+        if not self._uses_default_layout or len(self.insects) >= MAX_INSECTS:
+            return
+        if self.turns % INSECT_RELEASE_INTERVAL == 0:
+            self.insects.append(self.insect_starts[1])
 
 
     def _has_collision(self) -> bool:
@@ -451,7 +527,7 @@ class Game:
             self.message = "Défaite : la coccinelle n'a plus de vie."
             return
         self.player = self.player_start
-        self.insects = list(self.insect_starts)
+        self.insect_pause = INSECT_PAUSE_TURNS
         self.message = f"Collision : -1 vie, -50 points ({self.lives} restante(s))."
 
     def _advance_multiplier(self) -> None:
@@ -477,6 +553,8 @@ class Game:
                         symbols.append("#")
                     elif any(turnstile.pivot == position for turnstile in self.turnstiles):
                         symbols.append("O")
+                    elif cell.skull:
+                        symbols.append("X")
                     elif cell.flower:
                         symbols.append("*")
                     elif cell.bonus is not None:
