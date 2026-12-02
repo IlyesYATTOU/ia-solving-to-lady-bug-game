@@ -6,6 +6,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 
 from Game.model import Bonus, Game, GameStatus
+from Game.state import get_state
 
 
 SMALL_LAYOUT = (
@@ -247,6 +248,28 @@ class LevelOneRulesTests(unittest.TestCase):
         self.assertEqual(game.time_fraction, 1.0)
         game.turns = game.max_turns // 2
         self.assertAlmostEqual(game.time_fraction, 0.5, places=2)
+
+
+class GetStateTests(unittest.TestCase):
+    def test_state_exposes_positions_and_legal_moves(self) -> None:
+        game = Game(seed=4)
+        state = get_state(game)
+        self.assertEqual(state["player"], game.player_start)
+        self.assertEqual(state["insects"], [game.insects[0]])
+        self.assertEqual(state["lives"], 3)
+        self.assertEqual(len(state["turnstiles"]), 20)
+        self.assertIsInstance(state["turnstiles"][0], dict)
+        self.assertTrue(set(state["legal_moves"]) <= set("zsqd"))
+        self.assertGreater(len(state["legal_moves"]), 0)
+        self.assertIsInstance(state["legal_moves"], list)
+
+    def test_state_is_a_snapshot_not_a_live_view(self) -> None:
+        game = Game(seed=4, layout=SMALL_LAYOUT)
+        quiet(game)
+        before = get_state(game)
+        game.step("d")
+        self.assertNotEqual(before["player"], get_state(game)["player"])
+        self.assertEqual(before["player"], game.player_start)
 
 
 if __name__ == "__main__":

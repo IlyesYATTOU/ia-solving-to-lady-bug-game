@@ -5,8 +5,10 @@
 | Fichier | Responsabilité |
 | --- | --- |
 | `main.py` | Lance le paquet depuis la racine du dépôt |
-| `src/Game/model.py` | État du jeu, carte, score, objets, collisions, tourniquets et comportements des ennemis |
-| `src/Game/graphical.py` | Fenêtre Tkinter, rendu pixel art, commandes clavier et boucle temps réel |
+| `src/Game/layout.py` | Carte du niveau 1 : murs roses, tourniquets, départs, bonus, têtes de mort |
+| `src/Game/model.py` | Règles du jeu : `Game.step`, score, objets, collisions, tourniquets, insectes |
+| `src/Game/state.py` | `get_state(game)` : vue de la partie pour l'IA, documentée clé par clé |
+| `src/Game/graphical.py` | Fenêtre Tkinter, rendu lissé (interpolation, ~60 images/s), commandes clavier |
 | `src/Game/terminal.py` | Rendu ASCII, lecture non bloquante et boucle temps réel du terminal |
 | `src/Game/__main__.py` | Sélection de l’interface avec `--mode` |
 | `Tests/test_model.py` | Tests du moteur et de la carte |

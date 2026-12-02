@@ -24,4 +24,4 @@ Chaque entrée de tourniquet est de la forme `(pivot, orientation)`. Le bras occ
 
 Le passage de la coccinelle provoque le changement d’orientation et le mouvement se termine de l’autre côté. Les deux côtés sont traversables. Les insectes considèrent le bras dans son orientation courante comme une barrière et ne le font pas pivoter.
 
-La position des acteurs au début d’une partie est définie dans `_build_default_layout()` du moteur. Les changements d’orientation sont des états de jeu ; les murs roses et les emplacements du plateau restent fixes.
+La position des acteurs au début d’une partie est définie dans `layout.py` (`build_default_layout()`). Les changements d’orientation sont des états de jeu ; les murs roses et les emplacements du plateau restent fixes.
