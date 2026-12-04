@@ -2,7 +2,7 @@
 
 ## Agent et outils utilisés
 
-GitHub Copilot a servi d’assistant de programmation pendant la réalisation : recherche dans le dépôt, propositions de code et de tests, explication des erreurs, puis vérification des changements. Cela décrit le **workflow de développement**, pas le joueur artificiel du jeu.
+GitHub Copilot a servi d’assistant de programmation pendant la réalisation du jeu : recherche dans le dépôt, propositions de code et de tests, explication des erreurs, puis vérification des changements. Cela décrit le **workflow de développement**, pas le joueur artificiel du jeu.
 
 Les outils utilisés par l’agent étaient :
 
@@ -29,6 +29,5 @@ Pour la carte, l’image locale a aussi été échantillonnée avec `tkinter.Pho
 
 ## Vérification humaine et limites
 
-Les propositions de code ne sont pas considérées comme une preuve de conformité : les règles sont confrontées au cahier des charges et aux sources, puis le comportement est contrôlé par des tests ou une exécution réelle. Le groupe doit pouvoir expliquer chaque choix, vérifier les règles retenues et assumer le code présenté.
 
-L’IA de développement n’a pas conçu ni entraîné de joueur artificiel. Le BFS et le déplacement aléatoire actuellement présents contrôlent les insectes ennemis ; ils servent de comportements de simulation et ne répondent pas, à eux seuls, à l’exigence d’un agent autonome pour la coccinelle.
+L’IA de développement n’a pas conçu ni entraîné de joueur artificiel. 
