@@ -33,10 +33,10 @@ WALL_WIDTH = 6.0
 
 # Palette : le fond et quatre couleurs, plus le blanc et le gris.
 BG = "#150a30"
-PINK = "#ff4fd8"
+PINK = "#ff00c8"
 MAUVE = "#b78cff"
-LIGHT = "#8fe3ff"
-BLUE = "#3a4cff"
+LIGHT = "#de0000"
+BLUE = "#0015ff"
 GREY = "#8c8c9c"
 WHITE = "#ffffff"
 
