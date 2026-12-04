@@ -174,7 +174,13 @@ class GameModelTests(unittest.TestCase):
 
     def test_pursuer_chooses_a_shortest_path_step(self) -> None:
         game = Game(seed=4, layout=SMALL_LAYOUT)
-        self.assertEqual(game._shortest_step((4, 5), (1, 1)), (3, 5))
+        # Cible à 2 pas : l'insecte avance d'une case vers elle.
+        self.assertEqual(game._shortest_step((4, 5), (2, 5)), (3, 5))
+
+    def test_pursuer_ignores_a_goal_beyond_its_range(self) -> None:
+        game = Game(seed=4, layout=SMALL_LAYOUT)
+        # Cible à 7 pas, au-delà de PURSUIT_RANGE : pas de poursuite.
+        self.assertIsNone(game._shortest_step((4, 5), (1, 1)))
 
     def test_turnstile_rotates_on_perpendicular_crossing_from_both_sides(self) -> None:
         game = Game(seed=4, layout=SMALL_LAYOUT)

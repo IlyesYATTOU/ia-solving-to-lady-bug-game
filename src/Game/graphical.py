@@ -15,6 +15,7 @@ import time
 import tkinter as tk
 from dataclasses import dataclass
 
+from .agent import Agent
 from .layout import Position
 from .model import GameStatus, Game
 
@@ -54,9 +55,10 @@ class _TurnAnimation:
 
 
 class LadyBugWindow:
-    def __init__(self, root: tk.Tk, game: Game) -> None:
+    def __init__(self, root: tk.Tk, game: Game, agent: Agent | None = None) -> None:
         self.root = root
         self.game = game
+        self.agent = agent
         self.held_command = "x"
         self.pending_command: str | None = None
         self._closed = False
@@ -195,7 +197,10 @@ class LadyBugWindow:
 
     def _tick(self, now: float) -> None:
         """Joue un tour, puis prépare les interpolations vers les nouvelles positions."""
-        command = self.pending_command or self.held_command
+        if self.agent is not None:
+            command = self.agent(self.game)
+        else:
+            command = self.pending_command or self.held_command
         self.pending_command = None
         before = self.cur_nodes
         self.game.step(command)
@@ -501,7 +506,7 @@ def _border_ring(game: Game) -> list[Position]:
     return ring
 
 
-def run_graphical(game: Game) -> None:
+def run_graphical(game: Game, agent: Agent | None = None) -> None:
     root = tk.Tk()
-    LadyBugWindow(root, game)
+    LadyBugWindow(root, game, agent)
     root.mainloop()
