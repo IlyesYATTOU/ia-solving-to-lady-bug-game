@@ -18,9 +18,9 @@ import pygad
 
 
 # --- À ADAPTER : noms de modules de ton projet --------------------------------------------------
-from src.Game.model import MAX_TURNS, GameStatus, Game
-from src.Game.state import get_state
-from src.Game.agents import command_of, genotype_agent, play_actions
+from Game.model import MAX_TURNS, GameStatus, Game
+from Game.state import get_state
+from Game.agent import command_of, genotype_agent, play_actions
 # ------------------------------------------------------------------------------------------------
 
 # ==================================================================================================

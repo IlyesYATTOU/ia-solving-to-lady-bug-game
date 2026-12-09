@@ -9,9 +9,11 @@ Vérifier la simulation : python ladybug_ga.py --test
 from __future__ import annotations
 
 import itertools
+import os
 import sys
 from dataclasses import dataclass
 from functools import lru_cache
+from multiprocessing import Pool
 
 import numpy as np
 import pygad
@@ -55,6 +57,7 @@ W_KILL = 100                      # par ennemi tué (toujours 0 tant que la méc
 W_TICK = 0.5                      # par tick survécu
 
 CACHE_MAX = 50_000                # taille maximale du cache des simulations
+WORKERS = os.cpu_count() or 1     # processus utilisés pour simuler une population
 LOG_EVERY = 5                     # affichage toutes les N générations
 PLOT = True                       # tracer la courbe de fitness à la fin
 BEST_GENOME_FILE = "best_genome.npy"
@@ -127,21 +130,50 @@ def fitness_of(s: Summary) -> float:
 
 # --- cache : un génome n'est simulé qu'une fois, et ses infos restent disponibles pour les opérateurs
 SUMMARY_CACHE: dict[bytes, Summary] = {}
+_POOL: Pool | None = None
+
+
+def genome_key(genome) -> bytes:
+    return np.asarray(genome, dtype=np.int8).tobytes()
+
+
+def _store(key: bytes, summary: Summary) -> None:
+    SUMMARY_CACHE[key] = summary
+    if len(SUMMARY_CACHE) > CACHE_MAX:         # on oublie les plus anciens
+        for old in list(itertools.islice(SUMMARY_CACHE, CACHE_MAX // 2)):
+            del SUMMARY_CACHE[old]
 
 
 def get_summary(genome) -> Summary:
-    key = np.asarray(genome, dtype=np.int8).tobytes()
+    key = genome_key(genome)
     summary = SUMMARY_CACHE.get(key)
     if summary is None:
         summary = simulate_solution(genome)
-        SUMMARY_CACHE[key] = summary
-        if len(SUMMARY_CACHE) > CACHE_MAX:     # on oublie les plus anciens
-            for old in list(itertools.islice(SUMMARY_CACHE, CACHE_MAX // 2)):
-                del SUMMARY_CACHE[old]
+        _store(key, summary)
     return summary
 
 
+def evaluate_population(population) -> None:
+    """Simule en parallèle les génomes de la population qui ne sont pas encore dans le cache."""
+    global _POOL
+    missing: dict[bytes, np.ndarray] = {}
+    for genome in population:
+        key = genome_key(genome)
+        if key not in SUMMARY_CACHE:
+            missing.setdefault(key, genome)
+    if not missing:
+        return
+    if _POOL is None:
+        _POOL = Pool(WORKERS)
+    genomes = [[int(a) for a in genome] for genome in missing.values()]
+    for key, summary in zip(missing, _POOL.map(simulate_solution, genomes, chunksize=4)):
+        _store(key, summary)
+
+
 def fitness_func(ga_instance, solution, solution_idx):
+    # Au premier individu d'une génération, toute la population est simulée d'un coup en parallèle.
+    if genome_key(solution) not in SUMMARY_CACHE:
+        evaluate_population(ga_instance.population)
     return fitness_of(get_summary(solution))
 
 
@@ -300,7 +332,12 @@ def main():
         stop_criteria=f"saturate_{STAGNATION_PATIENCE}",
         random_seed=SEED,
     )
-    ga_instance.run()
+    try:
+        ga_instance.run()
+    finally:
+        if _POOL is not None:
+            _POOL.close()
+            _POOL.join()
 
     best, best_fit, _ = ga_instance.best_solution(pop_fitness=ga_instance.last_generation_fitness)
     s = get_summary(best)

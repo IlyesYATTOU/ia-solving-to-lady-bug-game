@@ -10,6 +10,7 @@ import random
 from collections import deque
 from dataclasses import dataclass
 from enum import Enum
+from functools import lru_cache
 from typing import Iterable
 
 from .layout import (
@@ -77,6 +78,15 @@ class Cell:
 class Turnstile:
     pivot: Position
     orientation: str  # "horizontal" ou "vertical"
+
+
+@lru_cache(maxsize=None)
+def _board_turnstile_edges(pivot: Position, orientation: str, height: int, width: int) -> frozenset[Edge] | None:
+    """Liaisons d'un tourniquet, calculées une seule fois par position et orientation."""
+    edges = turnstile_edges(pivot, orientation)
+    if any(not (0 <= row < height and 0 <= col < width) for edge in edges for row, col in edge):
+        return None
+    return frozenset(edges)
 
 
 class Game:
@@ -236,12 +246,9 @@ class Game:
     # ------------------------------------------------------------------
     # Tourniquets et déplacements
     # ------------------------------------------------------------------
-    def _turnstile_edges(self, turnstile: Turnstile) -> set[Edge] | None:
+    def _turnstile_edges(self, turnstile: Turnstile) -> frozenset[Edge] | None:
         """Liaisons bloquées par le tourniquet, ou None s'il sort du plateau."""
-        edges = turnstile_edges(turnstile.pivot, turnstile.orientation)
-        if any(not self.in_bounds(position) for edge in edges for position in edge):
-            return None
-        return edges
+        return _board_turnstile_edges(turnstile.pivot, turnstile.orientation, self.height, self.width)
 
     def _turnstile_blocking_edge(self, source: Position, destination: Position) -> Turnstile | None:
         edge = edge_key(source, destination)
