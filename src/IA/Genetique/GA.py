@@ -14,19 +14,13 @@ import sys
 from dataclasses import dataclass
 from functools import lru_cache
 from multiprocessing import Pool
+from pathlib import Path
 
 import numpy as np
-import pygad
 
-import sys
-# caution: path[0] is reserved for script path (or '' in REPL)
-sys.path.insert(1, '../Game/')
-
-# --- À ADAPTER : noms de modules de ton projet --------------------------------------------------
-from .model import MAX_TURNS, GameStatus,Game
-from .state import get_state
-from .agent import command_of, genotype_agent, play_actions
-# ------------------------------------------------------------------------------------------------
+from Game.agent import command_of, genotype_agent, play_actions
+from Game.model import MAX_TURNS, Game, GameStatus
+from Game.state import get_state
 
 # ==================================================================================================
 # VARIABLES GLOBALES (à modifier librement)
@@ -34,14 +28,14 @@ from .agent import command_of, genotype_agent, play_actions
 SEED = 42                         # graine de l'algorithme génétique
 GAME_SEED = SEED                  # graine de la partie (la changer = changer le niveau « vu »)
 N_SOLUTIONS = 150                 # taille de la population
-N_GENERATIONS = 200               # nombre maximal de générations
+N_GENERATIONS = 3000              # nombre maximal de générations
 N_PARENTS_MATING = N_SOLUTIONS // 2   # parents sélectionnés (tournoi) à chaque génération
 MUTATION_PROBA = 0.01             # probabilité de mutation aléatoire PAR GÈNE (mutation « de fond »)
 
 CROSSOVER_PROBA = 0.6             # part des enfants obtenus par croisement (le reste = clone muté)
 K_TOURNAMENT = 3                  # taille du tournoi
 KEEP_ELITISM = 5                  # meilleurs individus recopiés tels quels
-STAGNATION_PATIENCE = 40          # arrêt si le meilleur ne progresse plus pendant N générations
+STAGNATION_PATIENCE = 1000         # arrêt si le meilleur ne progresse plus pendant N générations
 STOP_REQUIRES_ALL_LIVES = True    # arrêt dès WON avec toutes les vies (False : dès WON)
 
 WINDOW_MAX = 15                   # taille maximale de la fenêtre de mutation guidée
@@ -60,7 +54,7 @@ CACHE_MAX = 50_000                # taille maximale du cache des simulations
 WORKERS = os.cpu_count() or 1     # processus utilisés pour simuler une population
 LOG_EVERY = 5                     # affichage toutes les N générations
 PLOT = True                       # tracer la courbe de fitness à la fin
-BEST_GENOME_FILE = "best_genome.npy"
+BEST_GENOME_FILE = Path(__file__).resolve().parents[3] / "best_genome.npy"  # à la racine du dépôt
 
 N_ACTIONS = 5
 RNG = np.random.default_rng(SEED)  # hasard des opérateurs génétiques (reproductible)
@@ -313,7 +307,11 @@ def on_generation(ga_instance):
     return None
 
 
-def main():
+def main() -> None:
+    """Lance l'apprentissage (pygad est importé ici, pour que le rejeu ne le demande pas)."""
+    import pygad
+
+    global _POOL
     initial_population = initialize_population(N_SOLUTIONS, MAX_TURNS)
     ga_instance = pygad.GA(
         num_generations=N_GENERATIONS,
@@ -338,6 +336,7 @@ def main():
         if _POOL is not None:
             _POOL.close()
             _POOL.join()
+            _POOL = None
 
     best, best_fit, _ = ga_instance.best_solution(pop_fitness=ga_instance.last_generation_fitness)
     s = get_summary(best)
@@ -367,8 +366,25 @@ def self_test(n_tests: int = 10):
     print("Tous les tests passent." if ok else "Des écarts existent : vérifier la simulation.")
 
 
+def load_best_genome(path: Path | str = BEST_GENOME_FILE) -> list[int]:
+    """Lit le meilleur génome sauvegardé par l'apprentissage (une action par tour)."""
+    if not Path(path).exists():
+        raise FileNotFoundError(f"Aucun génome trouvé dans {path} : lance d'abord l'apprentissage.")
+    return [int(action) for action in np.load(path)]
+
+
+def play_best_genome(path: Path | str = BEST_GENOME_FILE) -> None:
+    """Ouvre la fenêtre graphique et joue le meilleur génome sur la partie de l'apprentissage."""
+    from Game.graphical import run_graphical
+
+    genome = load_best_genome(path)
+    run_graphical(new_game(), genotype_agent(genome))
+
+
 if __name__ == "__main__":
     if "--test" in sys.argv:
         self_test()
+    elif "--play" in sys.argv:
+        play_best_genome()
     else:
         main()

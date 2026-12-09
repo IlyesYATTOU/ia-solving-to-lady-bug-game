@@ -19,6 +19,32 @@ python3 main.py --mode terminal
 python3 -m unittest discover -s Tests -v
 ```
 
+## Lancer le jeu, l'agent et l'apprentissage
+
+Tout se lance depuis la racine du dépôt avec `main.py` :
+
+```bash
+python3 main.py                                      # jeu graphique au clavier
+python3 main.py --mode terminal                      # jeu dans le terminal
+python3 main.py --mode apprentissage                 # lance l'apprentissage génétique (sauvegarde best_genome.npy)
+python3 main.py --agent best                         # joue le meilleur génome trouvé par l'apprentissage
+python3 main.py --agent random --seed 42             # joue un génome aléatoire de 300 actions (même seed = même partie)
+python3 main.py --agent genotype --actions 0,3,3,4   # joue une liste d'actions donnée (0 haut, 1 bas, 2 gauche, 3 droite, 4 attendre)
+```
+
+Les options `--agent` ne fonctionnent qu'en mode graphique (le défaut). `--seed` rend l'insecte errant reproductible. Les parties jouées par `--agent best` utilisent le même niveau que l'apprentissage.
+
+Vérification de la simulation génétique, depuis le dossier `src` :
+
+```bash
+cd src
+python3 -m IA.Genetique.GA --test    # vérifie que la simulation donne le même résultat que le jeu
+```
+
+L'apprentissage utilise tous les cœurs du processeur et peut prendre plusieurs minutes (jusqu'à 3000 générations). Il faut installer `pygad` (voir `requirements.txt`) pour le lancer ; le jeu et `--agent best` n'en ont pas besoin.
+
+Sous WSL, la fenêtre graphique demande `tkinter` : `sudo apt install python3-tk`. Sans lui, le lanceur l'indique. Une autre option est d'utiliser le Python Windows : `python.exe main.py --agent best`.
+
 ## Documentation
 
 - [Index de la documentation du jeu](Documentation/Game/README.md)
