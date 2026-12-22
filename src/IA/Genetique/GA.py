@@ -3,8 +3,12 @@
 Un individu = séquence de MAX_TURNS actions (0 haut, 1 bas, 2 gauche, 3 droite, 4 attendre).
 La fitness vient d'une simulation complète de la partie (déterministe grâce à la graine).
 
-Lancer l'évolution :   python ladybug_ga.py
-Vérifier la simulation : python ladybug_ga.py --test
+Depuis la racine du dépôt :
+    python3 main.py --mode apprentissage      lance l'évolution (remplace best_genome.npy)
+    python3 main.py --agent best              rejoue le meilleur génome
+
+Depuis `src/` :
+    python3 -m IA.Genetique.GA --test         vérifie la simulation
 """
 from __future__ import annotations
 
@@ -19,7 +23,7 @@ from pathlib import Path
 import numpy as np
 
 from Game.agent import command_of, genotype_agent, play_actions
-from Game.model import MAX_TURNS, Game, GameStatus
+from Game.model import MAX_TURNS, MOVES, Game, GameStatus
 from Game.state import get_state
 
 # ==================================================================================================
@@ -53,7 +57,7 @@ W_TICK = 0.5                      # par tick survécu
 CACHE_MAX = 50_000                # taille maximale du cache des simulations
 WORKERS = os.cpu_count() or 1     # processus utilisés pour simuler une population
 LOG_EVERY = 5                     # affichage toutes les N générations
-PLOT = True                       # tracer la courbe de fitness à la fin
+PLOT = True                       # tracer la courbe de fitness à la fin (demande matplotlib)
 BEST_GENOME_FILE = Path(__file__).resolve().parents[3] / "best_genome.npy"  # à la racine du dépôt
 
 N_ACTIONS = 5
@@ -61,7 +65,6 @@ RNG = np.random.default_rng(SEED)  # hasard des opérateurs génétiques (reprod
 
 ACTION_TO_COMMAND = {a: command_of(a) for a in range(N_ACTIONS)}
 COMMAND_TO_ACTION = {c: a for a, c in ACTION_TO_COMMAND.items()}
-DELTAS = {"z": (-1, 0), "s": (1, 0), "q": (0, -1), "d": (0, 1)}  # (ligne, colonne)
 
 
 # ==================================================================================================
@@ -184,7 +187,7 @@ def initialize_population(n_solutions: int, n_genes: int) -> np.ndarray:
 # MUTATION GUIDÉE (appliquée à un clone d'un parent déjà évalué)
 # ==================================================================================================
 def leads_to_skull(state: dict, command: str) -> bool:
-    delta = DELTAS.get(command)
+    delta = MOVES.get(command)
     if delta is None:
         return False
     try:
@@ -345,14 +348,17 @@ def main() -> None:
     np.save(BEST_GENOME_FILE, np.asarray(best, dtype=int))
     print(f"Sauvegardé dans {BEST_GENOME_FILE} (rejouable avec genotype_agent).")
     if PLOT:
-        ga_instance.plot_fitness(title="Ladybug - génération vs fitness", linewidth=3)
+        try:
+            ga_instance.plot_fitness(title="Ladybug - génération vs fitness", linewidth=3)
+        except ImportError:
+            print("Courbe de fitness non tracée : matplotlib n'est pas installé.")
     return best
 
 
 # ==================================================================================================
 # VÉRIFICATION : la simulation doit donner la même partie que play_actions
 # ==================================================================================================
-def self_test(n_tests: int = 10):
+def self_test(n_tests: int = 10) -> bool:
     ok = True
     for i in range(n_tests):
         genome = RNG.integers(0, N_ACTIONS, size=MAX_TURNS)
@@ -364,6 +370,7 @@ def self_test(n_tests: int = 10):
         ok &= same
         print(f"test {i}: {'OK' if same else 'ÉCART'} | play_actions={reference} | simulate={mine}")
     print("Tous les tests passent." if ok else "Des écarts existent : vérifier la simulation.")
+    return ok
 
 
 def load_best_genome(path: Path | str = BEST_GENOME_FILE) -> list[int]:
@@ -383,7 +390,7 @@ def play_best_genome(path: Path | str = BEST_GENOME_FILE) -> None:
 
 if __name__ == "__main__":
     if "--test" in sys.argv:
-        self_test()
+        sys.exit(0 if self_test() else 1)
     elif "--play" in sys.argv:
         play_best_genome()
     else:
