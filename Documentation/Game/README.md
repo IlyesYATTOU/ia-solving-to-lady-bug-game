@@ -2,7 +2,6 @@
 
 Ce dossier rassemble la documentation de la réimplémentation Lady Bug et de son état dans le cadre du Projet IA 1.
 
-- [Cadre académique et livrables](cadre-academique.md) : sujet, modalités et état des livrables.
 - [Règles et implémentation](regles-et-implementation.md) : règles jouées et différences avec l’arcade.
 - [Carte et tourniquets](carte.md) : grille, coordonnées et comportement des passages.
 - [Architecture et IA](architecture-et-ia.md) : modules du projet, IA des ennemis et état de l’agent joueur.
