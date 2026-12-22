@@ -71,11 +71,11 @@ def play_actions(game: Game, actions: Sequence[int]) -> Game:
 
     Les actions restantes sont ignorées dès que la partie n'est plus en cours.
     """
-    agent = genotype_agent(actions)
-    for _ in actions:
+    commands = [command_of(action) for action in actions]  # tout valider avant de jouer
+    for command in commands:
         if game.status is not GameStatus.PLAYING:
             break
-        game.step(agent(game))
+        game.step(command)
     return game
 
 

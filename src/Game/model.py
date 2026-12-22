@@ -154,10 +154,9 @@ class Game:
                         DEFAULT_TURNSTILE_ORIENTATIONS.get(position, "horizontal")
                         if self.is_level_one else "horizontal"
                     )
-                    turnstile = Turnstile(position, orientation)
-                    if self._turnstile_edges(turnstile) is None:
+                    if row + 1 >= self.height or col + 1 >= self.width:
                         raise ValueError("Le pivot du tourniquet doit avoir deux cases libres sur son axe.")
-                    self.turnstiles.append(turnstile)
+                    self.turnstiles.append(Turnstile(position, orientation))
                 elif symbol not in "#.* ":
                     raise ValueError(f"Symbole de labyrinthe inconnu: {symbol!r}")
         if player_start is None or len(insect_starts) != 2:
@@ -236,17 +235,15 @@ class Game:
     # ------------------------------------------------------------------
     # Tourniquets et déplacements
     # ------------------------------------------------------------------
-    def _turnstile_edges(self, turnstile: Turnstile) -> set[Edge] | None:
-        """Liaisons bloquées par le tourniquet, ou None s'il sort du plateau."""
-        edges = turnstile_edges(turnstile.pivot, turnstile.orientation)
-        if any(not self.in_bounds(position) for edge in edges for position in edge):
-            return None
-        return edges
+    def is_linked(self, source: Position, destination: Position) -> bool:
+        """La case d'arrivée est libre et aucun mur rose ne la sépare du départ."""
+        return self.is_open(destination) and edge_key(source, destination) not in self.wall_edges
 
-    def _turnstile_blocking_edge(self, source: Position, destination: Position) -> Turnstile | None:
+    def blocking_turnstile(self, source: Position, destination: Position) -> Turnstile | None:
+        """Tourniquet dont le bras bloque la liaison, ou None."""
         edge = edge_key(source, destination)
         for turnstile in self.turnstiles:
-            if edge in (self._turnstile_edges(turnstile) or set()):
+            if edge in turnstile_edges(turnstile.pivot, turnstile.orientation):
                 return turnstile
         return None
 
@@ -255,7 +252,7 @@ class Game:
         if edge_key(source, destination) in self.wall_edges:
             self.message = "Mur rose : passage bloqué."
             return False
-        turnstile = self._turnstile_blocking_edge(source, destination)
+        turnstile = self.blocking_turnstile(source, destination)
         if turnstile is None:
             return True
         turnstile.orientation = "vertical" if turnstile.orientation == "horizontal" else "horizontal"
@@ -264,42 +261,34 @@ class Game:
             if turnstile.orientation == "vertical"
             else "Tourniquet pivoté à l'horizontale."
         )
-        return self._turnstile_blocking_edge(source, destination) is None
+        return self.blocking_turnstile(source, destination) is None
 
     def _walkable_neighbors(self, position: Position) -> list[Position]:
         """Cases voisines accessibles sans passer de tourniquet (utilisé par les insectes)."""
         row, col = position
-        neighbors = []
-        for dr, dc in MOVES.values():
-            target = (row + dr, col + dc)
-            if (
-                self.is_open(target)
-                and edge_key(position, target) not in self.wall_edges
-                and self._turnstile_blocking_edge(position, target) is None
-            ):
-                neighbors.append(target)
-        return neighbors
+        targets = [(row + dr, col + dc) for dr, dc in MOVES.values()]
+        return [
+            target for target in targets
+            if self.is_linked(position, target) and self.blocking_turnstile(position, target) is None
+        ]
 
     def _shortest_step(self, start: Position, goal: Position, n: int = PURSUIT_RANGE) -> Position | None:
         """Première case du plus court chemin de ``start`` vers ``goal``, si ``goal`` est à ``n`` pas au plus."""
-        previous: dict[Position, Position | None] = {start: None}
-        frontier: deque[tuple[Position, int]] = deque([(start, 0)])
+        seen = {start}
+        # Parcours en largeur : (case, première case du chemin, distance).
+        frontier: deque[tuple[Position, Position | None, int]] = deque([(start, None, 0)])
         while frontier:
-            current, distance = frontier.popleft()
-            if current == goal:
-                break
+            current, first_step, distance = frontier.popleft()
             if distance >= n:
                 continue
             for neighbor in self._walkable_neighbors(current):
-                if neighbor not in previous:
-                    previous[neighbor] = current
-                    frontier.append((neighbor, distance + 1))
-        if goal == start or goal not in previous:
-            return None
-        cursor = goal
-        while previous[cursor] != start:
-            cursor = previous[cursor]  # type: ignore[assignment]
-        return cursor
+                if neighbor in seen:
+                    continue
+                if neighbor == goal:
+                    return first_step or neighbor
+                seen.add(neighbor)
+                frontier.append((neighbor, first_step or neighbor, distance + 1))
+        return None
 
     # ------------------------------------------------------------------
     # Un tour de jeu
@@ -326,7 +315,7 @@ class Game:
         elif self._has_collision():
             self._lose_life()
         else:
-            self._adjust_insects()
+            self._release_insect()
             self._move_insects()
             if self._has_collision():
                 self._lose_life()
@@ -402,7 +391,7 @@ class Game:
     # ------------------------------------------------------------------
     # Insectes
     # ------------------------------------------------------------------
-    def _adjust_insects(self) -> None:
+    def _release_insect(self) -> None:
         """Un insecte de plus sort du centre à intervalles réguliers, jusqu'au maximum."""
         if not self.is_level_one or len(self.insects) >= MAX_INSECTS:
             return
@@ -410,24 +399,15 @@ class Game:
             self.insects.append(self.insect_starts[1])
 
     def _move_insects(self) -> None:
-        if self.turns % INSECT_MOVE_INTERVAL != 0 or not self.insects:
+        """Chaque insecte suit la coccinelle si elle est proche, sinon il erre."""
+        if self.turns % INSECT_MOVE_INTERVAL != 0:
             return
-        self._move_pursuer()
-        for index in range(1, len(self.insects)):
-            self._wander(index)
-
-    def _move_pursuer(self) -> None:
-        """Le premier insecte suit la coccinelle si elle est proche, sinon il erre."""
-        next_position = self._shortest_step(self.insects[0], self.player)
-        if next_position is not None:
-            self.insects[0] = next_position
-        else:
-            self._wander(0)
-
-    def _wander(self, index: int) -> None:
-        choices = self._walkable_neighbors(self.insects[index])
-        if choices:
-            self.insects[index] = self.rng.choice(choices)
+        for index, position in enumerate(self.insects):
+            next_position = self._shortest_step(position, self.player)
+            if next_position is None:
+                choices = self._walkable_neighbors(position)
+                next_position = self.rng.choice(choices) if choices else position
+            self.insects[index] = next_position
 
     def _has_collision(self) -> bool:
         return self.player in self.insects
@@ -450,52 +430,3 @@ class Game:
     def _advance_multiplier(self) -> None:
         self._multiplier_step = min(3, self._multiplier_step + 1)
         self.multiplier = (1, 2, 3, 5)[self._multiplier_step]
-
-    # ------------------------------------------------------------------
-    # Affichage texte
-    # ------------------------------------------------------------------
-    def render_rows(self) -> list[str]:
-        """Carte en ASCII ; les liaisons sont tracées entre les cases."""
-        output: list[str] = []
-        for display_row in range(self.height * 2 + 1):
-            symbols: list[str] = []
-            for display_col in range(self.width * 2 + 1):
-                if display_row in (0, self.height * 2) or display_col in (0, self.width * 2):
-                    symbols.append("#")
-                elif display_row % 2 == 1 and display_col % 2 == 1:
-                    symbols.append(self._cell_symbol((display_row // 2, display_col // 2)))
-                elif display_row % 2 == 1:
-                    row, col = display_row // 2, display_col // 2
-                    symbols.append(self._connector_symbol((row, col), (row, col + 1), "-"))
-                elif display_col % 2 == 1:
-                    row, col = display_row // 2, display_col // 2
-                    symbols.append(self._connector_symbol((row, col), (row + 1, col), "|"))
-                else:
-                    symbols.append("+")
-            output.append("".join(symbols))
-        return output
-
-    def _cell_symbol(self, position: Position) -> str:
-        cell = self._cell(position)
-        if position == self.player:
-            return "L"
-        if position in self.insects:
-            return "I"
-        if cell.wall:
-            return "#"
-        if any(turnstile.pivot == position for turnstile in self.turnstiles):
-            return "O"
-        if cell.skull:
-            return "X"
-        if cell.flower:
-            return "*"
-        if cell.bonus is not None:
-            return "H" if cell.bonus.kind == "heart" else cell.bonus.letter
-        return " "
-
-    def _connector_symbol(self, source: Position, destination: Position, gate: str) -> str:
-        if edge_key(source, destination) in self.wall_edges:
-            return "#"
-        if self._turnstile_blocking_edge(source, destination) is not None:
-            return gate
-        return " "

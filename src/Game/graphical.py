@@ -31,16 +31,23 @@ FRAME_MS = 16  # ~60 images par seconde
 FONT = "Impact"
 WALL_WIDTH = 6.0
 
+# Touche Tk -> commande du moteur.
+KEYS = {
+    "Up": "z", "Down": "s", "Left": "q", "Right": "d",
+    "z": "z", "s": "s", "q": "q", "d": "d",
+    "x": "x", "space": "x", "m": "m", "Escape": "m",
+}
+
 # Palette : le fond et quatre couleurs, plus le blanc et le gris.
 BG = "#150a30"
 PINK = "#ff00c8"
 MAUVE = "#b78cff"
-LIGHT = "#de0000"
+RED = "#de0000"
 BLUE = "#0015ff"
 GREY = "#8c8c9c"
 WHITE = "#ffffff"
 
-INSECT_BODY = LIGHT
+INSECT_BODY = RED
 LADYBUG_BODY = PINK
 
 
@@ -206,6 +213,7 @@ class LadyBugWindow:
         self.game.step(command)
         after = self._model_nodes()
 
+        self._ensure_actor_arrays(len(after))
         # Un déplacement d'une case est interpolé ; un retour au départ ou une
         # nouvelle apparition est affiché directement.
         self.prev_nodes = []
@@ -214,10 +222,9 @@ class LadyBugWindow:
             if abs(old[0] - new[0]) + abs(old[1] - new[1]) > 1.01:
                 old = new
             elif old != new:
-                self._set_facing(index, math.atan2(new[0] - old[0], new[1] - old[1]))
+                self.facing_target[index] = math.atan2(new[0] - old[0], new[1] - old[1])
             self.prev_nodes.append(old)
         self.cur_nodes = after
-        self._ensure_actor_arrays(len(after))
         self.tick_started = now
 
         for turnstile in self.game.turnstiles:
@@ -234,10 +241,6 @@ class LadyBugWindow:
         while len(self.facing) < count:
             self.facing.append(0.0)
             self.facing_target.append(0.0)
-
-    def _set_facing(self, index: int, angle: float) -> None:
-        self._ensure_actor_arrays(index + 1)
-        self.facing_target[index] = angle
 
     def _turn_angle(self, pivot: Position, now: float) -> float:
         anim = self.turns[pivot]
@@ -392,7 +395,7 @@ class LadyBugWindow:
         multiplier_x = extra_x + 5 * step + 22
         for offset, value in zip((0, 40, 80), (2, 3, 5)):
             active = game.multiplier >= value
-            self._text(multiplier_x + offset, 16, f"x{value}", 14, LIGHT if active else MAUVE)
+            self._text(multiplier_x + offset, 16, f"x{value}", 14, RED if active else MAUVE)
 
         self._text(self.logical_width - MARGIN, 10, "SCORE", 10, MAUVE, anchor="ne")
         self._text(self.logical_width - MARGIN, 26, f"{game.score:07d}", 20, MAUVE, anchor="ne")
@@ -409,7 +412,7 @@ class LadyBugWindow:
 
     def _draw_end_message(self) -> None:
         game = self.game
-        color = LIGHT if game.status is GameStatus.WON else PINK
+        color = RED if game.status is GameStatus.WON else PINK
         centre_x = MARGIN + BOARD_CELLS * CELL / 2
         centre_y = HUD_HEIGHT + BOARD_CELLS * CELL / 2
         self._rect(centre_x - 230, centre_y - 40, centre_x + 230, centre_y + 40,
@@ -434,7 +437,7 @@ class LadyBugWindow:
         x, y = self._node_xy(row, col)
         y += math.sin(now * 4.0) * 1.5  # léger balancement
         for end in ((-17, -6), (-18, 0), (-17, 6)):
-            self._line(x, y, 0.0, [(-10, 0), end], 2.5, LIGHT)
+            self._line(x, y, 0.0, [(-10, 0), end], 2.5, RED)
         self._poly(x, y, 0.0, [(-10, -4), (6, -6), (11, 0), (6, 6), (-10, 4)], MAUVE, MAUVE, 1.0)
 
     def _draw_ladybug(self, cx: float, cy: float, angle: float, k: float = 1.0, tag: str = "dyn") -> None:
@@ -454,27 +457,14 @@ class LadyBugWindow:
     # Clavier et fermeture
     # ------------------------------------------------------------------
     def _on_key(self, event: tk.Event) -> None:
-        keys = {
-            "Up": "z", "Down": "s", "Left": "q", "Right": "d",
-            "z": "z", "s": "s", "q": "q", "d": "d",
-            "x": "x", "space": "x", "m": "m", "Escape": "m",
-        }
-        command = keys.get(event.keysym)
-        if command is None:
-            return
+        command = KEYS.get(event.keysym)
         if command == "m":
             self._quit()
-            return
-        self.pending_command = command
-        self.held_command = command
+        elif command is not None:
+            self.pending_command = self.held_command = command
 
     def _on_key_release(self, event: tk.Event) -> None:
-        keys = {
-            "Up": "z", "Down": "s", "Left": "q", "Right": "d",
-            "z": "z", "s": "s", "q": "q", "d": "d",
-            "x": "x", "space": "x",
-        }
-        if keys.get(event.keysym) == self.held_command:
+        if KEYS.get(event.keysym) == self.held_command:
             self.held_command = "x"
 
     def _on_focus_out(self, _event: tk.Event) -> None:

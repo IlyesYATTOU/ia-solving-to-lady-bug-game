@@ -7,7 +7,7 @@ Ce dépôt contient une réimplémentation Python jouable de Lady Bug, avec un m
 
 ## État du projet
 
-Le jeu et les comportements des ennemis sont implémentés. L’insecte poursuivant choisit un plus court chemin par parcours en largeur (BFS) ; le second se déplace aléatoirement. **Ces comportements sont ceux des adversaires : l’agent autonome qui contrôle la coccinelle, attendu par le sujet, reste à concevoir et à intégrer.** Le détail de cette distinction et les prochaines étapes sont dans [Architecture et IA](Documentation/Game/architecture-et-ia.md).
+Le jeu et les comportements des ennemis sont implémentés. Chaque insecte suit un plus court chemin, calculé par parcours en largeur (BFS), quand la coccinelle est à 3 pas au plus ; sinon il se déplace aléatoirement. **Ces comportements sont ceux des adversaires : l’agent autonome qui contrôle la coccinelle, attendu par le sujet, reste à concevoir et à intégrer.** Le détail de cette distinction et les prochaines étapes sont dans [Architecture et IA](Documentation/Game/architecture-et-ia.md).
 
 ## Démarrer
 

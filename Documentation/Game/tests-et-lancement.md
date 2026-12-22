@@ -15,7 +15,7 @@ python3 main.py --mode graphique
 python3 main.py --mode terminal
 ```
 
-Sans `--mode`, l’interface graphique est lancée. Une graine peut être fournie pour rendre les choix aléatoires de l’insecte errant reproductibles :
+Sans `--mode`, l’interface graphique est lancée. Une graine peut être fournie pour rendre les choix aléatoires des insectes reproductibles :
 
 ```bash
 python3 main.py --mode terminal --seed 17
@@ -36,7 +36,7 @@ La suite actuelle contient 21 tests. Elle vérifie notamment :
 - dimensions et empreinte fixe de la carte ;
 - accessibilité des points, murs roses et superposition des tourniquets ;
 - rotation des tourniquets lors d’un passage depuis les deux côtés ;
-- BFS du poursuivant ;
+- BFS de poursuite des insectes ;
 - score, cœurs, lettres et multiplicateur ;
 - collisions, vies et conditions de fin ;
 - progression sans entrée, EOF et interruption dans le terminal.

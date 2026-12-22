@@ -7,9 +7,9 @@ Ce document décrit le comportement du code actuel, pas toutes les règles de la
 - Une partie commence avec trois vies et se termine après 300 mises à jour, lorsque toutes les fleurs sont mangées, lorsque les vies sont épuisées ou lorsque le joueur quitte.
 - La partie avance en continu. L’interface graphique met à jour le moteur toutes les 150 ms et redessine à environ 60 images par seconde : les déplacements sont interpolés entre deux tours et les tourniquets tournent en fondu. L’interface terminale utilise des intervalles de 250 ms.
 - La bordure extérieure joue le rôle de chronomètre : elle se vide dans le sens horaire au fil des tours (300 au total).
-- Un insecte supplémentaire sort de la cage centrale tous les 30 tours, jusqu’à quatre insectes à l’écran. Le premier insecte poursuit la coccinelle ; les suivants errent au hasard.
+- Un insecte supplémentaire sort de la cage centrale tous les 75 tours, jusqu’à quatre insectes à l’écran.
 - La coccinelle se déplace sur une grille de 11×11 points. Une liaison bloquée par un mur rose ne peut pas être traversée.
-- Le premier insecte cherche un plus court chemin vers la coccinelle à l’aide d’un parcours en largeur (BFS). Le second choisit aléatoirement une case voisine accessible. Les ennemis ne pivotent pas les tourniquets.
+- Chaque insecte situé à 3 pas au plus de la coccinelle suit un plus court chemin vers elle, trouvé par un parcours en largeur (BFS). Sinon, il choisit aléatoirement une case voisine accessible. Les ennemis ne pivotent pas les tourniquets.
 - Une collision enlève une vie et 50 points. S’il reste des vies, les acteurs retournent à leur position de départ. Les fleurs déjà mangées, le score et l’orientation acquise par les tourniquets ne sont pas restaurés.
 
 ## Objets et score

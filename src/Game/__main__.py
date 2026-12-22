@@ -22,12 +22,18 @@ def main() -> None:
         "--actions", default="",
         help="actions séparées par des virgules, par ex. 0,3,3,4 (pour genotype ou astar)",
     )
-    parser.add_argument("--seed", type=int, default=None, help="graine pour rendre l'insecte errant reproductible")
+    parser.add_argument("--seed", type=int, default=None, help="graine pour rendre les insectes reproductibles")
     args = parser.parse_args()
-    if args.agent != "clavier" and args.mode != "graphique":
-        parser.error("--agent n'est disponible qu'en mode graphique.")
-    if args.agent != "clavier" and not args.actions:
-        parser.error("--actions est obligatoire avec --agent genotype ou astar.")
+    agent = None
+    if args.agent != "clavier":
+        if args.mode != "graphique":
+            parser.error("--agent n'est disponible qu'en mode graphique.")
+        if not args.actions:
+            parser.error("--actions est obligatoire avec --agent genotype ou astar.")
+        try:
+            agent = make_agent(args.agent, [int(value) for value in args.actions.split(",")])
+        except ValueError as error:
+            parser.error(str(error))
 
     game = Game(seed=args.seed)
     if args.mode == "terminal":
@@ -37,13 +43,6 @@ def main() -> None:
     else:
         from .graphical import run_graphical
 
-        agent = None
-        if args.agent != "clavier":
-            try:
-                actions = [int(value) for value in args.actions.split(",")]
-                agent = make_agent(args.agent, actions)
-            except ValueError as error:
-                parser.error(str(error))
         run_graphical(game, agent)
 
 

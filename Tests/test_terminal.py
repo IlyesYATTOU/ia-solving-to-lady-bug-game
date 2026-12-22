@@ -9,7 +9,7 @@ from unittest.mock import patch
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 
 from Game.model import Game, GameStatus
-from Game.terminal import read_command, run_terminal
+from Game.terminal import read_command, render_rows, run_terminal
 
 
 TERMINAL_LAYOUT = (
@@ -22,8 +22,11 @@ TERMINAL_LAYOUT = (
 
 
 def quiet(game: Game) -> None:
-    game._move_pursuer = lambda: None
-    game._move_roamer = lambda: None
+    game._move_insects = lambda: None
+
+
+def _wall_cells(game: Game) -> int:
+    return sum(cell.wall for row in game.grid for cell in row)
 
 
 class TerminalTests(unittest.TestCase):
@@ -50,6 +53,15 @@ class TerminalTests(unittest.TestCase):
                 run_terminal(game)
         self.assertEqual(game.status, GameStatus.QUIT)
         self.assertIn("Ctrl+C", game.message)
+
+    def test_links_are_drawn_between_the_two_cells_they_separate(self) -> None:
+        game = Game(seed=1, layout=TERMINAL_LAYOUT)
+        game.wall_edges = {((1, 1), (1, 2)), ((1, 3), (2, 3))}
+        rows = render_rows(game)
+        # La case (ligne, colonne) est dessinée en (2 * ligne + 1, 2 * colonne + 1).
+        self.assertEqual(rows[3][4], "#")  # entre (1, 1) et (1, 2)
+        self.assertEqual(rows[4][7], "#")  # entre (1, 3) et (2, 3)
+        self.assertEqual(sum(row[1:-1].count("#") for row in rows[1:-1] if row), 2 + _wall_cells(game))
 
     def test_read_command_handles_input_and_eof(self) -> None:
         read_fd, write_fd = os.pipe()

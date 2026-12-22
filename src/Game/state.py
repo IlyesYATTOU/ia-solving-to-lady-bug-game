@@ -15,7 +15,7 @@ from __future__ import annotations
 
 from typing import Callable
 
-from .layout import Position, edge_key
+from .layout import Position
 from .model import MOVES, Cell, Game
 
 
@@ -41,12 +41,11 @@ def get_state(game: Game) -> dict[str, object]:
 
     Le résultat est une copie : le modifier ne change pas la partie.
     """
-    row_of_player, col_of_player = game.player
+    row, col = game.player
     legal_moves = [
         command
         for command, (dr, dc) in MOVES.items()
-        if game.is_open((row_of_player + dr, col_of_player + dc))
-        and edge_key(game.player, (row_of_player + dr, col_of_player + dc)) not in game.wall_edges
+        if game.is_linked(game.player, (row + dr, col + dc))
     ]
     return {
         "status": game.status.value,

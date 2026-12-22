@@ -5,6 +5,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 
+from Game.layout import turnstile_edges
 from Game.model import Bonus, Game, GameStatus
 from Game.state import get_state
 
@@ -21,8 +22,7 @@ SMALL_LAYOUT = (
 
 
 def quiet(game: Game) -> None:
-    game._move_pursuer = lambda: None
-    game._move_roamer = lambda: None
+    game._move_insects = lambda: None
 
 
 class GameModelTests(unittest.TestCase):
@@ -67,7 +67,7 @@ class GameModelTests(unittest.TestCase):
             original = turnstile.orientation
             for orientation in ("horizontal", "vertical"):
                 turnstile.orientation = orientation
-                self.assertFalse(game.wall_edges & game._turnstile_edges(turnstile))
+                self.assertFalse(game.wall_edges & turnstile_edges(turnstile.pivot, turnstile.orientation))
             turnstile.orientation = original
 
     def test_wait_consumes_a_turn_and_invalid_command_does_not(self) -> None:
@@ -94,7 +94,7 @@ class GameModelTests(unittest.TestCase):
         source, destination = next(
             edge for edge in game.wall_edges
             if not set(edge) & actors
-            and game._turnstile_blocking_edge(*edge) is None
+            and game.blocking_turnstile(*edge) is None
         )
         game.player = source
         command = "d" if source[0] == destination[0] else "s"
@@ -181,6 +181,14 @@ class GameModelTests(unittest.TestCase):
         game = Game(seed=4, layout=SMALL_LAYOUT)
         # Cible à 7 pas, au-delà de PURSUIT_RANGE : pas de poursuite.
         self.assertIsNone(game._shortest_step((4, 5), (1, 1)))
+
+    def test_every_insect_pursues_a_nearby_ladybug(self) -> None:
+        game = Game(seed=4)
+        game.player = (10, 5)
+        game.insects = [(10, 3), (10, 7), (10, 3), (10, 7)]
+        game.turns = 2
+        game._move_insects()
+        self.assertEqual(game.insects, [(10, 4), (10, 6), (10, 4), (10, 6)])
 
     def test_turnstile_rotates_on_perpendicular_crossing_from_both_sides(self) -> None:
         game = Game(seed=4, layout=SMALL_LAYOUT)

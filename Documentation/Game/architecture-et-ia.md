@@ -18,10 +18,10 @@ Le moteur ne dépend pas des interfaces. Chaque interface envoie une commande au
 
 ## IA déjà présente : comportements ennemis
 
-Deux comportements contrôlent les insectes adverses :
+Chaque insecte adverse alterne entre deux comportements :
 
-1. Le poursuivant calcule un plus court chemin sur le graphe accessible avec un parcours en largeur (BFS), puis avance d’une liaison vers la coccinelle.
-2. L’insecte errant choisit au hasard une liaison voisine accessible avec le générateur pseudo-aléatoire de Python. La graine `--seed` permet de rendre les essais reproductibles.
+1. Poursuite : si la coccinelle est à 3 pas au plus, il calcule un plus court chemin avec un parcours en largeur (BFS), puis avance d’une liaison vers elle.
+2. Errance : sinon, il choisit au hasard une liaison voisine accessible avec le générateur pseudo-aléatoire de Python. La graine `--seed` permet de rendre les essais reproductibles.
 ## Agent autonome joueur : à faire
 
 La coccinelle est actuellement pilotée par les touches. **Aucun agent ne choisit encore automatiquement ses actions.** Pour répondre au sujet, une prochaine étape consiste à définir une interface d’agent (observation de l’état, action parmi les directions et l’attente), puis à implémenter une méthode de décision autre qu’un ensemble de règles préparées à la main.
