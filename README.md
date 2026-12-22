@@ -4,6 +4,14 @@ Réimplémentation en Python du jeu d'arcade *Lady Bug*, avec un algorithme gén
 
 La coccinelle parcourt un labyrinthe de 11 × 11 points et de 20 tourniquets pivotants, ramasse les objets et évite les insectes. Ceux-ci la poursuivent par le plus court chemin (BFS) quand elle est à 3 pas ou moins, et se déplacent au hasard sinon.
 
+## Aperçu
+
+Une partie jouée par le meilleur génome appris (`python3 main.py --agent best`) :
+
+![La coccinelle dirigée par l'IA ramasse les fleurs et fait tourner les tourniquets](captures/partie-ia.gif)
+
+Extrait des tours 37 à 110 environ. Le résultat complet de cette partie est donné [plus bas](#résultat-du-meilleur-génome).
+
 ## Installation
 
 Prérequis : Python 3.12 ou plus récent, et Tkinter pour la version graphique (`sudo apt install python3-tk`).
@@ -93,6 +101,7 @@ src/IA/Astar/       Recherche A* (en cours)
 best_genome.npy     Meilleur génome appris
 Tests/              Tests unitaires
 Documentation/Game/ Règles, carte, architecture et sources
+captures/           Images de ce README
 ```
 
 La [documentation du jeu](Documentation/Game/README.md) détaille les règles et les différences avec le jeu d'origine.
