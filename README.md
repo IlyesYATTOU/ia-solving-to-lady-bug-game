@@ -4,6 +4,8 @@ Réimplémentation en Python du jeu d'arcade *Lady Bug*, avec un algorithme gén
 
 La coccinelle parcourt un labyrinthe de 11 × 11 points et de 20 tourniquets pivotants, ramasse les objets et évite les insectes. Ceux-ci la poursuivent par le plus court chemin (BFS) quand elle est à 3 pas ou moins, et se déplacent au hasard sinon.
 
+**Technologies** : Python, Tkinter, NumPy, PyGAD
+
 ## Aperçu
 
 Une partie jouée par le meilleur génome appris (`python3 main.py --agent best`) :
