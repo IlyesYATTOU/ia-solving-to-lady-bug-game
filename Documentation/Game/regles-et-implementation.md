@@ -10,7 +10,7 @@ Ce document décrit le comportement du code actuel, pas toutes les règles de la
 - Un insecte supplémentaire sort de la cage centrale tous les 75 tours, jusqu’à quatre insectes à l’écran.
 - La coccinelle se déplace sur une grille de 11×11 points. Une liaison bloquée par un mur rose ne peut pas être traversée.
 - Chaque insecte situé à 3 pas au plus de la coccinelle suit un plus court chemin vers elle, trouvé par un parcours en largeur (BFS). Sinon, il choisit aléatoirement une case voisine accessible. Les ennemis ne pivotent pas les tourniquets.
-- Une collision enlève une vie et 50 points. S’il reste des vies, les acteurs retournent à leur position de départ. Les fleurs déjà mangées, le score et l’orientation acquise par les tourniquets ne sont pas restaurés.
+- Une collision enlève une vie et 50 points. S’il reste des vies, la coccinelle retourne à sa position de départ et les insectes gardent la leur. Les fleurs déjà mangées, le score et l’orientation acquise par les tourniquets ne sont pas restaurés.
 
 ## Objets et score
 
@@ -32,10 +32,10 @@ Le cycle des couleurs est approximé par le nombre de mises à jour : rouge pend
 
 ## Tourniquets
 
-Chaque tourniquet est un bras vert de deux segments avec un pivot central. Il bloque le passage perpendiculaire à son orientation. Lorsque la coccinelle tente de le franchir depuis l’un ou l’autre côté, le bras tourne de 90 degrés et la coccinelle termine le déplacement. Les murs roses restent fixes. La topologie du plateau ne change pas pendant la partie.
+Chaque tourniquet est un bras de deux segments (bleu dans la fenêtre, `-` ou `|` dans le terminal) avec un pivot central. Il bloque le passage perpendiculaire à son orientation. Lorsque la coccinelle tente de le franchir depuis l’un ou l’autre côté, le bras tourne de 90 degrés et la coccinelle termine le déplacement. Les murs roses restent fixes. La topologie du plateau ne change pas pendant la partie.
 
 ## Simplifications par rapport à l’arcade
 
-Le jeu actuel reprend uniquement le premier niveau fixe, avec les éléments essentiels : labyrinthe et vingt tourniquets, bordure-chronomètre, insectes ennemis (quatre types dessinés, sortie progressive du centre), fleurs, légumes, cœurs, lettres SPECIAL/EXTRA, têtes de mort et score. Les niveaux successifs, les crédits et les vies gratuites ne sont pas implémentés. La limite de 300 tours du cahier des charges du groupe est conservée. Le bonus SPECIAL a été adapté en vie supplémentaire pour rester jouable en solo.
+Le jeu actuel reprend uniquement le premier niveau fixe, avec les éléments essentiels : labyrinthe et vingt tourniquets, bordure-chronomètre, insectes ennemis (quatre au plus, tous dessinés de la même façon, sortie progressive du centre), fleurs, légumes, cœurs, lettres SPECIAL/EXTRA, têtes de mort et score. Les niveaux successifs, les crédits et les vies gratuites ne sont pas implémentés. Trois des quinze emplacements de cercles prévus sont déjà pris par un tourniquet ou un insecte : seules les lettres E et X de EXTRA sont posées, et ce mot ne peut donc pas être complété. La limite de 300 tours du cahier des charges du groupe est conservée. Le bonus SPECIAL a été adapté en vie supplémentaire pour rester jouable en solo.
 
 Les valeurs des cercles et les principes des mots SPECIAL/EXTRA s’inspirent des sources citées dans [Sources et bibliographie](sources.md). En cas de divergence, le comportement réellement codé et les règles adaptées ci-dessus décrivent cette version.

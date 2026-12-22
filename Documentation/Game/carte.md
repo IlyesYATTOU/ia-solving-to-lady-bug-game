@@ -10,8 +10,8 @@ La carte est un graphe : les points sont les positions possibles des acteurs et 
 
 - `DEFAULT_HORIZONTAL_WALLS` décrit, rangée par rangée, les liaisons horizontales : `P` indique un mur rose, `.` une liaison sans mur fixe.
 - `DEFAULT_VERTICAL_WALLS` décrit les liaisons entre rangées selon la même convention.
-- `DEFAULT_TURNSTILES` contient le pivot et l’orientation initiale de chaque bras vert.
-- `DEFAULT_WALL_EDGES` est construit une fois à partir de ces données. Les quatre liaisons balayées par chaque tourniquet sont réservées au bras vert et retirées de l’ensemble rose à l’initialisation, afin qu’une liaison ne soit pas dessinée à la fois en rose et en vert. Cette réservation ne change plus après le démarrage : aucun mur fixe n’est déplacé ou généré pendant la partie.
+- `DEFAULT_TURNSTILE_ORIENTATIONS` contient le pivot et l’orientation initiale de chaque bras.
+- `DEFAULT_WALL_EDGES` est construit une fois à partir de ces données. Les quatre liaisons balayées par chaque tourniquet sont réservées au bras et retirées des murs roses à l’initialisation, afin qu’une liaison ne soit pas dessinée à la fois comme mur et comme bras. Cette réservation ne change plus après le démarrage : aucun mur fixe n’est déplacé ou généré pendant la partie.
 
 Les murs sont dessinés sur les frontières des cases, tandis que les personnages et les fleurs sont centrés sur les points. Ainsi, les acteurs ne se déplacent pas visuellement sur les murs.
 
