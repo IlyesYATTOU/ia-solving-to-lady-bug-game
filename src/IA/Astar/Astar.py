@@ -1,10 +1,10 @@
-from src.Game.state import get_state
-from src.Game.model import MOVES, Game, GameStatus
-from src.Game.layout import Position, edge_key
-from collections import deque
-import itertools
 import copy
 import heapq
+import itertools
+from collections import deque
+
+from Game.layout import Position, edge_key
+from Game.model import MOVES, Game, GameStatus
 
 def Manhattan(node, goal):
     return abs(node[0] -goal[0]) + abs(node[1] - goal[1])
@@ -19,15 +19,16 @@ class Distances:
             game = self._game
             dist = {source:0}
             queue = deque([source])
-            while queue: current= queue.popleft()
-            for dr, dc in MOVES.values():
-                next = (current[0] +dr, current[1]+dc)
-                if next in dist or not game.is_open(next):
-                    continue
-                if edge_key(current, next) in game.wall_edges:
-                    continue
-                dist[next] = dist[current]+1
-                queue.append(next)
+            while queue:
+                current = queue.popleft()
+                for dr, dc in MOVES.values():
+                    neighbor = (current[0] + dr, current[1] + dc)
+                    if neighbor in dist or not game.is_open(neighbor):
+                        continue
+                    if edge_key(current, neighbor) in game.wall_edges:
+                        continue
+                    dist[neighbor] = dist[current] + 1
+                    queue.append(neighbor)
             self._cache[source]=dist
         return self._cache[source]
 
@@ -45,7 +46,7 @@ def candidate_moves(game):
     moves=[]
     for command, (dr,dc) in MOVES.items():
         target = (lig+dr, col+dc)
-        if game.is_open(target) and edge_key(game.player, target) not in game.wall_edge:
+        if game.is_open(target) and edge_key(game.player, target) not in game.wall_edges:
             moves.append(command)
     moves.append("x")
     return moves
