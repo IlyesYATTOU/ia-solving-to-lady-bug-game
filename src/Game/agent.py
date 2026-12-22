@@ -18,14 +18,14 @@ from __future__ import annotations
 import random
 from typing import Callable, Iterable, Sequence
 
-from .model import Game, GameStatus
+from .model import MAX_TURNS, Game, GameStatus
 
 # Action numérotée -> commande attendue par `Game.step`.
 ACTION_COMMANDS: dict[int, str] = {0: "z", 1: "s", 2: "q", 3: "d", 4: "x"}
 
 Agent = Callable[[Game], str]
 
-GENOME_LENGTH = 300  # nombre d'actions dans un génome
+GENOME_LENGTH = MAX_TURNS  # nombre d'actions dans un génome : une par tour
 
 
 def command_of(action: int) -> str:

@@ -13,7 +13,7 @@ Edge = tuple[Position, Position]
 MAP_ROWS = 11
 MAP_COLUMNS = 11
 
-# Pivot et orientation initiale de chaque tourniquet vert.
+# Pivot et orientation initiale de chaque tourniquet.
 # "horizontal" : le bras bloque les liaisons verticales du bloc 2x2 autour du pivot.
 DEFAULT_TURNSTILE_ORIENTATIONS: dict[Position, str] = {
     (0, 1): "horizontal", (0, 8): "horizontal",
@@ -85,7 +85,7 @@ def turnstile_edges(pivot: Position, orientation: str) -> set[Edge]:
 
 
 def _sweep_edges(pivot: Position) -> set[Edge]:
-    """Les quatre liaisons du bloc 2x2 autour du pivot : réservées au bras vert."""
+    """Les quatre liaisons du bloc 2x2 autour du pivot : réservées au bras."""
     return turnstile_edges(pivot, "horizontal") | turnstile_edges(pivot, "vertical")
 
 

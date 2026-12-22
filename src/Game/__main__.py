@@ -7,7 +7,8 @@
     python main.py --agent random --seed 42         joue un génome aléatoire de 300 actions
     python main.py --agent genotype --actions 0,3,3 joue une liste d'actions donnée
 
-Les parties jouées par l'agent utilisent le même niveau que l'apprentissage (graine GAME_SEED).
+`--agent best` joue la partie de l'apprentissage (graine GAME_SEED) et ignore `--seed`.
+`--agent astar` répète l'unique action de `--actions` ; il ne lance pas la recherche A*.
 """
 
 from __future__ import annotations
@@ -30,7 +31,7 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser.add_argument(
         "--agent", choices=AGENTS, default="clavier",
         help="qui joue en mode graphique : le clavier (défaut), un génome aléatoire, "
-             "le meilleur génome de l'apprentissage, un génotype ou A*",
+             "le meilleur génome de l'apprentissage, un génotype, ou une action unique répétée (astar)",
     )
     parser.add_argument(
         "--actions", default="",

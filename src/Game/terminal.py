@@ -75,7 +75,7 @@ def display(game: Game, clear: bool = False) -> None:
         f"Score {game.score:>6} | Vies {game.lives} | Tours {game.turns}/{game.max_turns} "
         f"| Fleurs {game.flowers_left} | x{game.multiplier} ({game.circle_color})"
     )
-    print("L=coccinelle I=insecte *=fleur #=mur rose O=pivot -/|=bras vert H=cœur Lettre=bonus")
+    print("L=coccinelle I=insecte *=fleur #=mur rose O=pivot -/|=bras H=cœur Lettre=bonus")
     print(game.message)
 
 
