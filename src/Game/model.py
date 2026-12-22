@@ -10,6 +10,7 @@ import random
 from collections import deque
 from dataclasses import dataclass
 from enum import Enum
+from functools import lru_cache
 from typing import Iterable
 
 from .layout import (
@@ -77,6 +78,27 @@ class Cell:
 class Turnstile:
     pivot: Position
     orientation: str  # "horizontal" ou "vertical"
+
+
+@lru_cache(maxsize=None)
+def _board_turnstile_edges(pivot: Position, orientation: str, height: int, width: int) -> frozenset[Edge] | None:
+    """Liaisons d'un tourniquet, calculées une seule fois par position et orientation."""
+    edges = turnstile_edges(pivot, orientation)
+    if any(not (0 <= row < height and 0 <= col < width) for edge in edges for row, col in edge):
+        return None
+    return frozenset(edges)
+
+
+@lru_cache(maxsize=None)
+def _blocking_index(
+    pivots: tuple[Position, ...], orientations: tuple[str, ...], height: int, width: int
+) -> dict[Edge, int]:
+    """Pour chaque liaison bloquée, le rang du premier tourniquet qui la bloque."""
+    index: dict[Edge, int] = {}
+    for rank, (pivot, orientation) in enumerate(zip(pivots, orientations)):
+        for edge in _board_turnstile_edges(pivot, orientation, height, width) or ():
+            index.setdefault(edge, rank)
+    return index
 
 
 class Game:
@@ -241,11 +263,14 @@ class Game:
 
     def blocking_turnstile(self, source: Position, destination: Position) -> Turnstile | None:
         """Tourniquet dont le bras bloque la liaison, ou None."""
-        edge = edge_key(source, destination)
-        for turnstile in self.turnstiles:
-            if edge in turnstile_edges(turnstile.pivot, turnstile.orientation):
-                return turnstile
-        return None
+        index = _blocking_index(
+            tuple(turnstile.pivot for turnstile in self.turnstiles),
+            tuple(turnstile.orientation for turnstile in self.turnstiles),
+            self.height,
+            self.width,
+        )
+        position = index.get(edge_key(source, destination))
+        return None if position is None else self.turnstiles[position]
 
     def _player_can_cross(self, source: Position, destination: Position) -> bool:
         """Un mur rose bloque le passage. Un tourniquet pivote et laisse passer la coccinelle."""

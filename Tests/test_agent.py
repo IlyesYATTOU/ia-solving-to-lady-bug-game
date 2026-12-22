@@ -5,6 +5,9 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 
 from Game.agent import (
+    GENOME_LENGTH,
+    random_genome,
+    run_random_genome,
     ACTION_COMMANDS,
     astar_agent,
     genotype_agent,
@@ -127,6 +130,27 @@ class PlayAstarTests(unittest.TestCase):
         play_astar(game, [3])
         self.assertEqual(game.turns, 1)
         self.assertEqual(game.player, (1, 1))
+
+
+class RandomGenomeTests(unittest.TestCase):
+    def test_random_genome_has_300_actions_between_0_and_4(self) -> None:
+        genome = random_genome()
+        self.assertEqual(len(genome), GENOME_LENGTH)
+        self.assertEqual(GENOME_LENGTH, 300)
+        self.assertTrue(all(action in range(5) for action in genome))
+
+    def test_same_seed_gives_the_same_game(self) -> None:
+        first_game, first_genome = run_random_genome(seed=7)
+        second_game, second_genome = run_random_genome(seed=7)
+        self.assertEqual(first_genome, second_genome)
+        self.assertEqual(first_game.score, second_game.score)
+        self.assertEqual(first_game.player, second_game.player)
+
+    def test_run_plays_the_genome_and_stops_at_most_300_turns(self) -> None:
+        game, genome = run_random_genome(seed=3)
+        self.assertEqual(len(genome), 300)
+        self.assertLessEqual(game.turns, 300)
+        self.assertNotEqual(game.status, GameStatus.PLAYING)
 
 
 if __name__ == "__main__":

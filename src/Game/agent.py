@@ -15,6 +15,7 @@ Un pilote est une fonction qui reçoit la partie et renvoie une commande
 
 from __future__ import annotations
 
+import random
 from typing import Callable, Iterable, Sequence
 
 from .model import Game, GameStatus
@@ -23,6 +24,8 @@ from .model import Game, GameStatus
 ACTION_COMMANDS: dict[int, str] = {0: "z", 1: "s", 2: "q", 3: "d", 4: "x"}
 
 Agent = Callable[[Game], str]
+
+GENOME_LENGTH = 300  # nombre d'actions dans un génome
 
 
 def command_of(action: int) -> str:
@@ -85,3 +88,20 @@ def play_astar(game: Game, actions: Sequence[int]) -> Game:
     if game.status is GameStatus.PLAYING:
         game.step(agent(game))
     return game
+
+
+def random_genome(length: int = GENOME_LENGTH, rng: random.Random | None = None) -> list[int]:
+    """Génome aléatoire : ``length`` actions tirées au hasard parmi 0, 1, 2, 3 et 4."""
+    rng = rng or random.Random()
+    return [rng.choice(list(ACTION_COMMANDS)) for _ in range(length)]
+
+
+def run_random_genome(seed: int | None = None, length: int = GENOME_LENGTH) -> tuple[Game, list[int]]:
+    """Joue un génome aléatoire de ``length`` actions sur une nouvelle partie, sans affichage.
+
+    Le même ``seed`` donne toujours le même génome et la même partie.
+    Renvoie la partie terminée et le génome joué.
+    """
+    genome = random_genome(length, random.Random(seed))
+    game = play_actions(Game(seed=seed), genome)
+    return game, genome
