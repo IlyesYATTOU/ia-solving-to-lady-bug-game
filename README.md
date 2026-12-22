@@ -1,4 +1,4 @@
-# Lady Bug — Projet IA
+# Lady Bug — Une IA génétique qui apprend à jouer
 
 Réimplémentation en Python du jeu d'arcade *Lady Bug*, avec un algorithme génétique qui apprend à jouer. Projet Intelligence Artificielle 1 de TELECOM Nancy (2026-2027).
 
